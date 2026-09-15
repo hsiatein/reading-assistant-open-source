@@ -1,0 +1,4 @@
+# Login is performed by each user in their own persistent Docker volume.
+cli_auth_credentials_store = "file"
+model_reasoning_effort = "medium"
+web_search = "disabled"

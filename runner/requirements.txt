@@ -1,0 +1,9 @@
+fastapi==0.135.1
+uvicorn==0.42.0
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.16.3
+scikit-learn==1.7.2
+networkx==3.5
+sympy==1.14.0
+jedi==0.19.2

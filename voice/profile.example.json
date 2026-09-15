@@ -1,0 +1,26 @@
+{
+  "name": "我的配音",
+  "model_root": "/path/to/GPT-SoVITS",
+  "version": "v2",
+  "device": "cuda",
+  "is_half": true,
+  "gpt_weights": "weights/gpt.ckpt",
+  "sovits_weights": "weights/sovits.pth",
+  "reference": "references/reference.wav",
+  "prompt_text": "这里填写参考音频中实际说出的完整文本。",
+  "prompt_lang": "zh",
+  "bert_base_path": "GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large",
+  "cnhuhbert_base_path": "GPT_SoVITS/pretrained_models/chinese-hubert-base",
+  "inference": {
+    "text_lang": "zh",
+    "top_k": 15,
+    "top_p": 1.0,
+    "temperature": 0.8,
+    "text_split_method": "cut5",
+    "batch_size": 1,
+    "speed_factor": 1.0,
+    "seed": 12345,
+    "parallel_infer": true,
+    "repetition_penalty": 1.35
+  }
+}

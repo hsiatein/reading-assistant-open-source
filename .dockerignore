@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!app/
+!app/**
+!runner/
+!runner/**
+!renderer/
+!renderer/**
+!tools/
+!tools/container_entry.py
+!config/
+!config/codex.example.toml
+**/__pycache__/**
+app/static/lessons/**
+!app/static/lessons/.gitkeep
