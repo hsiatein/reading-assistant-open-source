@@ -1,0 +1,25 @@
+import {build} from 'esbuild';
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.dirname(fileURLToPath(import.meta.url)),pkg=path.join(root,'node_modules/typescript');
+const version=JSON.parse(readFileSync(path.join(pkg,'package.json'))).version;
+const libraries={};
+function include(name){if(libraries['/'+name])return;const text=readFileSync(path.join(pkg,'lib',name),'utf8');libraries['/'+name]=text;for(const m of text.matchAll(/<reference lib="([^"]+)"/g))include('lib.'+m[1]+'.d.ts');}
+include('lib.es2022.d.ts');
+libraries['/runtime.d.ts']=`declare const console: {log(...values: unknown[]): void; info(...values: unknown[]): void; warn(...values: unknown[]): void; error(...values: unknown[]): void; debug(...values: unknown[]): void; table(...values: unknown[]): void; assert(value: unknown, ...values: unknown[]): void; clear(): void};
+declare function print(...values: unknown[]): void;
+declare function display(value: unknown): void;
+declare function setTimeout(handler: (...args: any[]) => void, timeout?: number, ...args: any[]): number;
+declare function clearTimeout(id?: number): void;
+declare function setInterval(handler: (...args: any[]) => void, timeout?: number, ...args: any[]): number;
+declare function clearInterval(id?: number): void;
+`;
+const out=path.resolve(root,'../app/vendor/typescript',version);mkdirSync(out,{recursive:true});
+await build({stdin:{contents:`import {createTypeScriptService} from './typescript-core.js';const analyze=createTypeScriptService(${JSON.stringify(libraries)});self.onmessage=event=>{const {id,...request}=event.data;try{self.postMessage({id,result:analyze(request)});}catch(error){self.postMessage({id,error:String(error.message||error)});}};`,resolveDir:root,sourcefile:'typescript-worker.js'},bundle:true,minify:true,platform:'browser',format:'iife',target:['es2022'],outfile:path.join(out,'typescript-worker.js'),legalComments:'eof'});
+const bytes=readFileSync(path.join(out,'typescript-worker.js')),hash=createHash('sha256').update(bytes).digest('hex');
+writeFileSync(path.join(out,'manifest.json'),JSON.stringify({version,files:{'typescript-worker.js':hash},bytes:bytes.length},null,2)+'\n');
+copyFileSync(path.join(pkg,'LICENSE.txt'),path.join(out,'LICENSE.txt'));
+copyFileSync(path.join(pkg,'ThirdPartyNoticeText.txt'),path.join(out,'ThirdPartyNoticeText.txt'));
+console.log(`TypeScript ${version}: ${bytes.length} bytes (compiler + ES2022 library types)`);

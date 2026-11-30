@@ -1,0 +1,438 @@
+{
+  "name": "book-assistant",
+  "displayName": "阅读助手",
+  "description": "阅读助手：书库、AI、朗读、OCR、原生习题 Notebook、实验室、讨论板与学习成就。",
+  "version": "0.2.0",
+  "publisher": "reading-assistant",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Education",
+    "Notebooks"
+  ],
+  "main": "./src/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onFileSystem:ba-exercise",
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "书籍与成就可查看；代码运行和 AI 批改使用工作区信任。"
+    }
+  },
+  "contributes": {
+    "configuration": {
+      "title": "阅读助手",
+      "properties": {
+        "bookAssistant.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:19540",
+          "scope": "machine",
+          "description": "阅读助手后端 URL。局域网部署可填写 NAS 地址。修改后重新加载窗口。"
+        },
+        "bookAssistant.progressNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "在 VS Code 状态栏展示学习进度，在成就升级时提醒。"
+        },
+        "bookAssistant.typstIntelliSense": {
+          "type": "boolean",
+          "default": true,
+          "description": "为阅读助手的 Typst 单元格提供本机 Tinymist 补全、悬停、签名与定义跳转。"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "bookAssistant",
+          "title": "阅读助手",
+          "icon": "media/book.svg"
+        }
+      ]
+    },
+    "views": {
+      "bookAssistant": [
+        {
+          "id": "bookAssistant.library",
+          "name": "书库"
+        },
+        {
+          "id": "bookAssistant.tools",
+          "name": "工具箱"
+        },
+        {
+          "id": "bookAssistant.history",
+          "name": "阅读历史",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "bookAssistant.exercises",
+          "name": "本章习题"
+        },
+        {
+          "id": "bookAssistant.achievements",
+          "name": "学习成就"
+        }
+      ]
+    },
+    "notebooks": [
+      {
+        "type": "book-assistant-exercise",
+        "displayName": "阅读助手习题",
+        "selector": [
+          {
+            "filenamePattern": "*.baexercise"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "bookAssistant.openLibrary",
+        "title": "阅读助手：打开书库",
+        "icon": "$(library)"
+      },
+      {
+        "command": "bookAssistant.configure",
+        "title": "阅读助手：设置服务器",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "bookAssistant.refresh",
+        "title": "阅读助手：刷新书库与成就",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bookAssistant.openBook",
+        "title": "阅读助手：打开书籍"
+      },
+      {
+        "command": "bookAssistant.openNotebook",
+        "title": "阅读助手：打开习题"
+      },
+      {
+        "command": "bookAssistant.createNotebook",
+        "title": "阅读助手：在当前阅读位置新建习题",
+        "icon": "$(add)"
+      },
+      {
+        "command": "bookAssistant.grade",
+        "title": "阅读助手：请 AI 批改",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "bookAssistant.feedback",
+        "title": "阅读助手：查看批改与追问",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "bookAssistant.reconcile",
+        "title": "阅读助手：对比服务器版本",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "bookAssistant.runtime",
+        "title": "阅读助手：选择单元格运行环境",
+        "icon": "$(server-environment)"
+      },
+      {
+        "command": "bookAssistant.addTypst",
+        "title": "阅读助手：添加 Typst 文本格",
+        "icon": "$(symbol-text)"
+      },
+      {
+        "command": "bookAssistant.prompt",
+        "title": "阅读助手：编辑题目"
+      },
+      {
+        "command": "bookAssistant.openAchievements",
+        "title": "阅读助手：查看成就",
+        "icon": "$(star-full)"
+      },
+      {
+        "command": "bookAssistant.openAI",
+        "title": "阅读助手：AI 讲解",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "bookAssistant.openRead",
+        "title": "阅读助手：朗读书页",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "bookAssistant.openLecture",
+        "title": "阅读助手：AI 讲课",
+        "icon": "$(mortar-board)"
+      },
+      {
+        "command": "bookAssistant.openCodeLab",
+        "title": "阅读助手：代码实验室",
+        "icon": "$(code)"
+      },
+      {
+        "command": "bookAssistant.openHardware",
+        "title": "阅读助手：硬件实验室",
+        "icon": "$(circuit-board)"
+      },
+      {
+        "command": "bookAssistant.openOCR",
+        "title": "阅读助手：公式 OCR",
+        "icon": "$(symbol-operator)"
+      },
+      {
+        "command": "bookAssistant.ocrFile",
+        "title": "阅读助手：识别公式图片文件",
+        "icon": "$(file-media)"
+      },
+      {
+        "command": "bookAssistant.insertFormula",
+        "title": "阅读助手：插入公式结果",
+        "icon": "$(insert)"
+      },
+      {
+        "command": "bookAssistant.ocrText",
+        "title": "阅读助手：普通 OCR（文字或坐标）",
+        "icon": "$(whole-word)"
+      },
+      {
+        "command": "bookAssistant.convertTypst",
+        "title": "阅读助手：LaTeX → Typst",
+        "icon": "$(symbol-text)"
+      },
+      {
+        "command": "bookAssistant.openDiscussions",
+        "title": "阅读助手：讨论板",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "bookAssistant.createDiscussion",
+        "title": "阅读助手：新建讨论纸条",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "bookAssistant.createGraph",
+        "title": "阅读助手：新建数学画板",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "bookAssistant.voiceChat",
+        "title": "阅读助手：语音唤醒（本机浏览器）",
+        "icon": "$(mic)"
+      },
+      {
+        "command": "bookAssistant.openHistory",
+        "title": "阅读助手：阅读历史",
+        "icon": "$(history)"
+      },
+      {
+        "command": "bookAssistant.openSettings",
+        "title": "阅读助手：助手设置",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "bookAssistant.explainSelection",
+        "title": "阅读助手：询问 AI：编辑器选区",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "bookAssistant.readSelection",
+        "title": "阅读助手：朗读编辑器选区",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "bookAssistant.stopSpeech",
+        "title": "阅读助手：停止朗读",
+        "icon": "$(mute)"
+      },
+      {
+        "command": "bookAssistant.discussSelection",
+        "title": "阅读助手：选区写入讨论草稿",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "bookAssistant.sendCode",
+        "title": "阅读助手：选区送到代码实验室",
+        "icon": "$(code)"
+      },
+      {
+        "command": "bookAssistant.fullExercise",
+        "title": "阅读助手：打开完整习题与数学画板",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "bookAssistant.openLibrary",
+          "when": "view == bookAssistant.library",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bookAssistant.refresh",
+          "when": "view == bookAssistant.library",
+          "group": "navigation@2"
+        },
+        {
+          "command": "bookAssistant.configure",
+          "when": "view == bookAssistant.library",
+          "group": "navigation@3"
+        },
+        {
+          "command": "bookAssistant.createNotebook",
+          "when": "view == bookAssistant.exercises",
+          "group": "navigation"
+        },
+        {
+          "command": "bookAssistant.openAchievements",
+          "when": "view == bookAssistant.achievements",
+          "group": "navigation"
+        },
+        {
+          "command": "bookAssistant.openSettings",
+          "when": "view == bookAssistant.tools",
+          "group": "navigation"
+        },
+        {
+          "command": "bookAssistant.openHistory",
+          "when": "view == bookAssistant.history",
+          "group": "navigation"
+        }
+      ],
+      "notebook/toolbar": [
+        {
+          "command": "bookAssistant.grade",
+          "when": "notebookType == book-assistant-exercise",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bookAssistant.feedback",
+          "when": "notebookType == book-assistant-exercise",
+          "group": "navigation@2"
+        },
+        {
+          "command": "bookAssistant.addTypst",
+          "when": "notebookType == book-assistant-exercise",
+          "group": "navigation@3"
+        },
+        {
+          "command": "bookAssistant.reconcile",
+          "when": "notebookType == book-assistant-exercise",
+          "group": "navigation@4"
+        },
+        {
+          "command": "bookAssistant.prompt",
+          "when": "notebookType == book-assistant-exercise"
+        },
+        {
+          "command": "bookAssistant.fullExercise",
+          "when": "notebookType == book-assistant-exercise",
+          "group": "navigation@5"
+        }
+      ],
+      "notebook/cell/title": [
+        {
+          "command": "bookAssistant.runtime",
+          "when": "notebookType == book-assistant-exercise && notebookCellType == code",
+          "group": "inline"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "bookAssistant.editorTools",
+          "group": "navigation@99"
+        }
+      ],
+      "bookAssistant.editorTools": [
+        {
+          "command": "bookAssistant.explainSelection",
+          "when": "editorHasSelection",
+          "group": "selection@0"
+        },
+        {
+          "command": "bookAssistant.readSelection",
+          "when": "editorHasSelection",
+          "group": "selection@1"
+        },
+        {
+          "command": "bookAssistant.discussSelection",
+          "when": "editorHasSelection",
+          "group": "selection@2"
+        },
+        {
+          "command": "bookAssistant.sendCode",
+          "when": "editorHasSelection",
+          "group": "selection@3"
+        },
+        {
+          "command": "bookAssistant.openOCR",
+          "group": "tools@0"
+        },
+        {
+          "command": "bookAssistant.ocrFile",
+          "group": "tools@1"
+        },
+        {
+          "command": "bookAssistant.insertFormula",
+          "group": "tools@2"
+        },
+        {
+          "command": "bookAssistant.convertTypst",
+          "group": "tools@3"
+        },
+        {
+          "command": "bookAssistant.stopSpeech",
+          "group": "tools@4"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "bookAssistant.ocrFile",
+          "when": "resourceExtname =~ /\\.(png|jpe?g|webp)$/i",
+          "group": "readingAssistant"
+        },
+        {
+          "command": "bookAssistant.ocrText",
+          "when": "resourceExtname =~ /\\.(png|jpe?g|webp)$/i",
+          "group": "readingAssistant"
+        }
+      ]
+    },
+    "languages": [
+      {
+        "id": "typst",
+        "aliases": [
+          "Typst",
+          "typst"
+        ],
+        "extensions": [
+          ".typ"
+        ]
+      }
+    ],
+    "configurationDefaults": {
+      "[typst]": {
+        "editor.acceptSuggestionOnEnter": "off"
+      }
+    },
+    "submenus": [
+      {
+        "id": "bookAssistant.editorTools",
+        "label": "阅读助手"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "package": "vsce package --no-dependencies --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.7.1"
+  }
+}

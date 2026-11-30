@@ -1,0 +1,18 @@
+{
+  "name": "jsxgraph",
+  "version": "1.13.3",
+  "license": "MIT",
+  "repository": "https://github.com/jsxgraph/jsxgraph",
+  "tarball": "https://registry.npmjs.org/jsxgraph/-/jsxgraph-1.13.3.tgz",
+  "integrity": "sha512-sUVTxB5mDPL5WIEeuo9nprymRymU1ojU2YDtpcK6JzcIe3DkxpQ/2uolGuJ3R0lH6tb3wCGY+1PgVhCVic6yjg==",
+  "files": {
+    "jsxgraph-1.13.3.js": {
+      "bytes": 969075,
+      "sha256": "4e196b10dc77e22ec0eda897e0271636edf8dadd91d76cc2cf2e136c61c35537"
+    },
+    "JSXGraph-LICENSE.txt": {
+      "bytes": 1201,
+      "sha256": "43e325001487de7f09745fbe086b054bb1b70d4ab58060e87153849365b23ff1"
+    }
+  }
+}

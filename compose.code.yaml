@@ -1,0 +1,122 @@
+name: reading-code-service
+services:
+  gateway:
+    image: nginx:1.28-alpine
+    user: "1000:1000"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    ports:
+      - "${CODE_BIND:-127.0.0.1}:${CODE_PORT:-19888}:8800"
+    volumes:
+      - ./code-service/nginx.conf:/etc/nginx/nginx.conf:ro
+      - python-control:/python-control:ro
+      - julia-control:/julia-control:ro
+      - rust-control:/rust-control:ro
+      - hardware-control:/hardware-control:ro
+      - render-control:/render-control:ro
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 32
+    restart: unless-stopped
+  python:
+    image: reading-code-python:0.1.0
+    build:
+      context: .
+      dockerfile: runner/Dockerfile
+    network_mode: none
+    environment:
+      NOTEBOOK_IDLE_SECONDS: ${NOTEBOOK_IDLE_SECONDS:-3600}
+      NOTEBOOK_MAX_KERNELS: ${NOTEBOOK_MAX_KERNELS:-4}
+    volumes: [python-control:/control]
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777', '/runs:size=512m,mode=0711']
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 2048m
+    cpus: 2
+    init: true
+    restart: unless-stopped
+  julia:
+    image: reading-code-julia:0.1.0
+    build:
+      context: .
+      dockerfile: julia-runner/Dockerfile
+    network_mode: none
+    environment:
+      NOTEBOOK_IDLE_SECONDS: ${NOTEBOOK_IDLE_SECONDS:-3600}
+      NOTEBOOK_MAX_KERNELS: ${NOTEBOOK_MAX_KERNELS:-4}
+    volumes: [julia-control:/control]
+    read_only: true
+    tmpfs: ['/tmp:size=64m,mode=1777', '/runs:size=1024m,mode=0711']
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 4096m
+    cpus: 4
+    init: true
+    restart: unless-stopped
+  rust:
+    image: reading-code-rust:0.1.0
+    build:
+      context: .
+      dockerfile: rust-runner/Dockerfile
+    network_mode: none
+    environment:
+      NOTEBOOK_IDLE_SECONDS: ${NOTEBOOK_IDLE_SECONDS:-3600}
+      NOTEBOOK_MAX_KERNELS: ${NOTEBOOK_MAX_KERNELS:-4}
+    volumes: [rust-control:/control]
+    read_only: true
+    tmpfs: ['/tmp:size=64m,mode=1777', '/runs:size=2048m,mode=0711,exec']
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 4096m
+    cpus: 4
+    init: true
+    restart: unless-stopped
+  hardware:
+    image: reading-hardware:0.1.0
+    build:
+      context: .
+      dockerfile: hardware-runner/Dockerfile
+    network_mode: none
+    volumes: [hardware-control:/control]
+    read_only: true
+    tmpfs: ['/tmp:size=128m,mode=1777', '/runs:size=1024m,mode=0711,exec']
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 192
+    mem_limit: 6144m
+    cpus: 4
+    init: true
+    restart: unless-stopped
+  renderer:
+    image: reading-renderer:0.1.0
+    build:
+      context: .
+      dockerfile: renderer/Dockerfile
+    network_mode: none
+    volumes: [render-control:/control]
+    read_only: true
+    tmpfs: ['/tmp:size=64m,mode=1777', '/renders:size=512m,mode=0711']
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 1536m
+    cpus: 2
+    init: true
+    restart: unless-stopped
+volumes:
+  python-control:
+  julia-control:
+  rust-control:
+  hardware-control:
+  render-control:

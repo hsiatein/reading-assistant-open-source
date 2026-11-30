@@ -12,15 +12,20 @@ services:
       BOOK_REGISTRY: /config/${BOOK_REGISTRY_FILE:-books.example.json}
       ASSIST_MODEL: ${ASSIST_MODEL:-}
       ASSIST_SPEECH_URL: ${ASSIST_SPEECH_URL:-}
+      ASSIST_ASR_URL: ${ASSIST_ASR_URL:-}
+      ASSIST_OCR_URL: ${ASSIST_OCR_URL:-}
       ASSIST_MATHJAX_URL: ${ASSIST_MATHJAX_URL:-}
-      PYTHON_RUNNER_SOCKET: /control/python.sock
-      RENDERER_SOCKET: /render-control/render.sock
+      ASSIST_REMOTE_EXECUTION_ONLY: "1"
+      PYTHON_RUNNER_URL: ${PYTHON_RUNNER_URL:-}
+      JULIA_RUNNER_URL: ${JULIA_RUNNER_URL:-}
+      RUST_RUNNER_URL: ${RUST_RUNNER_URL:-}
+      WOLFRAM_RUNNER_URL: ${WOLFRAM_RUNNER_URL:-}
+      HARDWARE_RUNNER_URL: ${HARDWARE_RUNNER_URL:-}
+      RENDERER_URL: ${RENDERER_URL:-}
     volumes:
       - assistant-data:/data
       - ./config:/config:ro
       - ./app/static/lessons:/app/app/static/lessons:ro
-      - python-control:/control:ro
-      - render-control:/render-control:ro
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
@@ -41,45 +46,5 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
-  python:
-    build:
-      context: .
-      dockerfile: runner/Dockerfile
-    network_mode: none
-    volumes:
-      - python-control:/control
-    read_only: true
-    tmpfs:
-      - /tmp:size=32m,mode=1777
-      - /runs:size=64m,mode=0711
-    cap_drop: [ALL]
-    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
-    security_opt: [no-new-privileges:true]
-    pids_limit: 96
-    mem_limit: 768m
-    cpus: 1
-    init: true
-    restart: unless-stopped
-  renderer:
-    build:
-      context: .
-      dockerfile: renderer/Dockerfile
-    network_mode: none
-    volumes:
-      - render-control:/control
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-      - /renders:size=512m,mode=0711
-    cap_drop: [ALL]
-    cap_add: [SETUID, SETGID, KILL, CHOWN, DAC_OVERRIDE]
-    security_opt: [no-new-privileges:true]
-    pids_limit: 256
-    mem_limit: 1536m
-    cpus: 2
-    init: true
-    restart: unless-stopped
 volumes:
   assistant-data:
-  python-control:
-  render-control:

@@ -1,0 +1,38 @@
+name: reading-asr
+services:
+  asr:
+    image: reading-qwen-asr:0.6b
+    build:
+      context: ./asr-container
+      args:
+        ASR_BASE_IMAGE: ${ASR_BASE_IMAGE:-reading-asr-gpu:local}
+    init: true
+    environment:
+      ASR_FAST_DECODE: ${ASR_FAST_DECODE:-1}
+    ports:
+      - "${ASR_BIND:-127.0.0.1}:${ASR_PORT:-19893}:8080"
+    devices:
+      - /dev/dxg:/dev/dxg
+    volumes:
+      - type: bind
+        source: /usr/lib/wsl/lib
+        target: /usr/lib/wsl/lib
+        read_only: true
+      - type: bind
+        source: ${ASR_MODEL_DIR:?Set ASR_MODEL_DIR to the Qwen3-ASR-0.6B-hf folder}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+      - asr-state:/state
+    read_only: true
+    tmpfs: ['/tmp:size=512m,mode=1777']
+    shm_size: 1g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 8g
+    cpus: 6
+    pids_limit: 256
+    restart: unless-stopped
+volumes:
+  asr-state:

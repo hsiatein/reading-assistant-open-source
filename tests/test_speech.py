@@ -58,7 +58,7 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
         again = await self.prepare(['第二句。','第三句。'],sequence=1)
         self.assertTrue(all(item['cache_hit'] for item in again['items']))
         self.online = False
-        # Recreate the service, retaining only the persistent 服务器 cache.
+        # Recreate the service, retaining only the persistent NAS cache.
         old = self.service; await old.close()
         self.service = SpeechService(self.temp.name,'http://offline.test')
         async def offline(request): raise httpx.ConnectError('offline',request=request)
@@ -96,6 +96,16 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
         changed = await self.prepare(['同一句话。'],1)
         self.assertNotEqual(first['items'][0]['key'], changed['items'][0]['key'])
         self.assertEqual(changed['items'][0]['state'],'queued')
+
+    async def test_companion_waits_behind_narration_and_its_prefetch(self):
+        self.gate = asyncio.Event()
+        await self.prepare(['正在朗读。'])
+        await self.until(lambda: len(self.calls)==1)
+        await self.service.prepare(Prepare(session='companion-one',sequence=0,texts=['陪读鼓励。']),background=True)
+        await self.prepare(['下一句正文。','后续预取。'],session='session-two')
+        self.gate.set()
+        await self.until(lambda: len(self.calls)==4)
+        self.assertEqual(self.calls,['正在朗读。','下一句正文。','后续预取。','陪读鼓励。'])
 
     async def test_corrupt_audio_is_not_committed_and_can_retry(self):
         self.corrupt = True

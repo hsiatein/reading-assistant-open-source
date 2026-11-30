@@ -1,0 +1,18 @@
+{
+  "name": "tex2typst",
+  "version": "0.6.2",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/qwinsi/tex2typst",
+  "tarball": "https://registry.npmjs.org/tex2typst/-/tex2typst-0.6.2.tgz",
+  "integrity": "sha512-KQwpKUZ3kWI/cBEChFhVPJJV5/61R2Eb0epL6AGlQTKdto4OZer9wX4F2mbTsThVJPeLP4Ax0CkUk23IdcgnGQ==",
+  "files": {
+    "tex2typst-0.6.2.min.js": {
+      "bytes": 73583,
+      "sha256": "535d66a7c126672c41fea5fe454dd97f84da212f9d943d7bffc0fcaab8ba7580"
+    },
+    "LICENSE.txt": {
+      "bytes": 9723,
+      "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+    }
+  }
+}

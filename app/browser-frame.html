@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>JavaScript 独立执行环境</title>
+<script>
+(()=>{'use strict';let worker=null,port=null;
+addEventListener('message',event=>{
+  if(event.source!==parent||port||!event.ports[0]||typeof event.data.source!=='string')return;
+  port=event.ports[0];const url=URL.createObjectURL(new Blob([event.data.source],{type:'text/javascript'}));
+  try{worker=new Worker(url,{type:event.data.module?'module':'classic'});worker.onmessage=e=>{URL.revokeObjectURL(url);port.postMessage(e.data);};worker.onerror=e=>{URL.revokeObjectURL(url);port.postMessage({bootError:'浏览器执行线程无法启动：'+(e.message||'请检查浏览器支持')});};}
+  catch{port.postMessage({bootError:'浏览器不允许创建独立执行线程'});return;}
+  port.onmessage=e=>{if(e.data.stop){worker.terminate();URL.revokeObjectURL(url);return;}worker.postMessage(e.data);};port.postMessage({ready:true});
+});})();
+</script>

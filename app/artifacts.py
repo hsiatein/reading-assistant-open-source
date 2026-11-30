@@ -5,12 +5,15 @@ from urllib.parse import urlsplit,urljoin
 import httpx
 from bs4 import BeautifulSoup
 from PIL import Image
-from fastapi import HTTPException,Request
+from fastapi import HTTPException,Request,Query
 from fastapi.responses import FileResponse,HTMLResponse,Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,ConfigDict,Field
 from typing import Literal
 from .content import normalize_image
+from .math_board import INSTRUCTIONS as GRAPH_INSTRUCTIONS
+from .visual_contract import INSTRUCTIONS as VISUAL_INSTRUCTIONS,source_warnings,validation_ok
+from .visual_delivery import VisualDelivery
 
 class Visual(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
@@ -20,10 +23,12 @@ class Visual(BaseModel):
     width:int=Field(default=960,ge=320,le=1280)
     height:int=Field(default=540,ge=240,le=900)
     seconds:float=Field(default=6,ge=1,le=20)
+    retry_of:str|None=Field(default=None,pattern='^[0-9a-f]{32}$',description='修复失败的作品时填写原 attempt_id。')
 class ImportMedia(BaseModel):
     model_config=ConfigDict(extra='forbid')
     title:str=Field(min_length=1,max_length=160)
     url:str=Field(min_length=1,max_length=2000)
+    retry_of:str|None=Field(default=None,pattern='^[0-9a-f]{32}$')
 class ReadArtifact(BaseModel):
     model_config=ConfigDict(extra='forbid')
     artifact_id:str=Field(pattern='^[0-9a-f]{32}$')
@@ -32,25 +37,35 @@ class Revise(Visual):
 
 TOOLS=[{'type':'function','name':name,'description':description,'inputSchema':model.model_json_schema()} for name,description,model in [
  ('publish_visual','创建并发布一张可视化卡片到当前 AI 回复。支持完整 HTML/CSS/JS、Canvas、SVG、Three.js。format=interactive 保存可交互页面和截图；image 导出 PNG；video 导出 1–20 秒、15fps 的 MP4，必须定义 window.renderFrame(t) 按秒绘制每帧。可用 import * as THREE from "three" 及 import {OrbitControls} from "three/addons/controls/OrbitControls.js"。库已本地提供，无 CDN、网络和本地文件访问。请让页面自包含、适应容器、中文标注清楚；可添加滑块、按钮、拖动交互。工具会实际渲染校验并返回截图或错误，可修正代码再次调用。卡片自动附在回复，无需粘贴完整源码到正文。',Visual),
- ('import_media','从公开 HTTP(S) 直链下载图片或视频，保存到 服务器 并附在当前回复。支持 PNG/JPEG/WebP（8 MB）、MP4/WebM（32 MB，120 秒内）。只接受真实文件链接，不接受网页、登录链接、本机文件和局域网地址。保留来源 URL。不要编造 URL。生成示意图或动画请使用 publish_visual。',ImportMedia),
+ ('import_media','从公开 HTTP(S) 直链下载图片或视频，保存到 NAS 并附在当前回复。支持 PNG/JPEG/WebP（8 MB）、MP4/WebM（32 MB，120 秒内）。只接受真实文件链接，不接受网页、登录链接、本机文件和局域网地址。保留来源 URL。不要编造 URL。生成示意图或动画请使用 publish_visual。',ImportMedia),
  ('read_visual','读取本讨论板内已有媒体或可视化的元数据及完整源码，用于继续改进；不能读取其他讨论板或服务器文件。',ReadArtifact),
 ]]
+TOOLS[0]['description']+='\n'+VISUAL_INSTRUCTIONS
 
 def policy(origin):
     return "default-src 'none'; script-src 'unsafe-inline' "+origin+"/_assist/visual-libs/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'"
-def compile_html(source,origin='http://visual.local'):
+def compile_html(source,origin='http://visual.local',*,strict=False,token=''):
+    warnings=source_warnings(source)
+    if strict and warnings:raise ValueError('作品源码不受支持：'+' '.join(warnings))
     soup=BeautifulSoup(source,'html.parser')
     for n in soup.select('base,meta[http-equiv],script[type="importmap"]'):n.decompose()
     imports=json.dumps({'imports':{'three':origin+'/_assist/visual-libs/three.module.js','three/addons/':origin+'/_assist/visual-libs/addons/'}})
     head='<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+html.escape(policy(origin),quote=True)+'"><script type="importmap">'+imports+'</script><style>html,body{margin:0;min-height:100%;font:16px/1.6 system-ui,sans-serif}*{box-sizing:border-box}canvas{max-width:100%}img,svg{max-width:100%}</style>'
+    config=json.dumps({'origin':origin,'token':token,'warnings':warnings},ensure_ascii=False).replace('<','\\u003c')
+    runtime=(Path(__file__).parent/'visual-runtime.js').read_text(encoding='utf-8')
+    head+='<script>window.__bookVisualConfig='+config+';'+runtime+'</script>'
+    if 'JXG' in source or 'JSXGraph' in source:
+        head+='<script src="'+html.escape(origin,quote=True)+'/_assist/visual-libs/jsxgraph-1.13.3.js"></script><script>JXG.Options.jc.compile=false;</script>'
     if soup.head:soup.head.insert(0,BeautifulSoup(head,'html.parser'));return str(soup)
     return '<!doctype html><html><head>'+head+'</head><body>'+str(soup)+'</body></html>'
 
 class Renderer:
     async def request(self,path,body=None):
-        transport=httpx.AsyncHTTPTransport(uds=os.getenv('RENDERER_SOCKET','/render-control/render.sock'))
+        endpoint=os.getenv('RENDERER_URL','').rstrip('/')
+        if not endpoint and os.getenv('ASSIST_REMOTE_EXECUTION_ONLY')=='1':raise ValueError('未配置本机渲染服务；NAS 不执行渲染代码。')
+        transport=httpx.AsyncHTTPTransport() if endpoint else httpx.AsyncHTTPTransport(uds=os.getenv('RENDERER_SOCKET','/render-control/render.sock'))
         try:
-            async with httpx.AsyncClient(transport=transport,base_url='http://renderer',timeout=190,trust_env=False) as client:r=await client.request('POST' if body is not None else 'GET',path,json=body)
+            async with httpx.AsyncClient(transport=transport,timeout=210,trust_env=False) as client:r=await client.request('POST' if body is not None else 'GET',(endpoint or 'http://renderer')+path,json=body,headers={'X-Book-Assistant':'1'})
         except httpx.HTTPError:raise ValueError('渲染服务暂时不可用，请稍后再试。')
         if r.status_code!=200:
             try:detail=r.json().get('detail','渲染失败')
@@ -63,19 +78,20 @@ class Artifacts:
         self.repo=repo;self.db=repo.db;self.root=data/'artifacts';self.root.mkdir(exist_ok=True);self.renderer=Renderer();self.lock=asyncio.Lock()
         self.db.executescript('''CREATE TABLE IF NOT EXISTS discussion_artifacts(id TEXT PRIMARY KEY,board TEXT,post TEXT,title TEXT,format TEXT,source TEXT,path TEXT,mime TEXT,sha256 TEXT,width INTEGER,height INTEGER,seconds REAL,origin TEXT,previous TEXT,created REAL);
         CREATE INDEX IF NOT EXISTS discussion_artifacts_board ON discussion_artifacts(board);''');self.db.commit()
+        self.delivery=repo.delivery=VisualDelivery(self.db)
         self.db.execute('CREATE TABLE IF NOT EXISTS discussion_tool_threads(conversation TEXT PRIMARY KEY,thread TEXT)')
         if 'tools_version' not in [r[1] for r in self.db.execute('PRAGMA table_info(discussion_tool_threads)')]:self.db.execute("ALTER TABLE discussion_tool_threads ADD COLUMN tools_version TEXT DEFAULT 'media-v1'")
         self.db.commit();self.tools_version='media-v1'
-    def tool_thread(self,conversation,thread):
-        return bool(self.db.execute('SELECT 1 FROM discussion_tool_threads WHERE conversation=? AND thread=? AND tools_version=?',(conversation,thread,self.tools_version)).fetchone())
-    def remember_thread(self,conversation,thread):
-        self.db.execute('INSERT OR REPLACE INTO discussion_tool_threads VALUES(?,?,?)',(conversation,thread,self.tools_version));self.db.commit()
+    def tool_thread(self,conversation,thread,version=None):
+        return bool(self.db.execute('SELECT 1 FROM discussion_tool_threads WHERE conversation=? AND thread=? AND tools_version=?',(conversation,thread,version or self.tools_version)).fetchone())
+    def remember_thread(self,conversation,thread,version=None):
+        self.db.execute('INSERT OR REPLACE INTO discussion_tool_threads VALUES(?,?,?)',(conversation,thread,version or self.tools_version));self.db.commit()
     def get(self,key,board=None):
         row=self.db.execute('SELECT * FROM discussion_artifacts WHERE id=?',(key,)).fetchone()
         if not row or (board and row['board']!=board):raise ValueError('作品不存在或不属于当前讨论板。')
         return dict(row)
     def info(self,row):
-        return {k:v for k,v in row.items() if k not in ['path','source']}
+        return {**{k:v for k,v in row.items() if k not in ['path','source']},'validation':self.delivery.validation('artifact',row['id'],row['source']),'source_warnings':source_warnings(row['source']) if row['source'] else []}
     def attached(self,board,key):
         row=self.get(key,board);post=self.repo.post(row['post'],board)
         if not post or not any(a.get('id')==key and a['type']=='artifact' for a in post['assets']):raise ValueError('该作品已被新版本替代，请刷新讨论。')
@@ -93,10 +109,20 @@ class Artifacts:
         else:assets.append(asset)
         self.db.execute('UPDATE discussion_posts SET assets=?,revision=revision+1,updated=? WHERE id=?',(json.dumps(assets,ensure_ascii=False),time.time(),post));self.repo.versions.record(post,actor,reason);self.db.commit();return row
     async def publish(self,board,post,body,**extra):
-        result=await self.renderer.request('/render',{'html':compile_html(body.source),'format':body.format,'width':body.width,'height':body.height,'seconds':body.seconds})
+        current=self.repo.post(post,board)
+        if not current:raise ValueError('目标纸条不存在，尚未发布。')
+        if len(current['assets'])>=8 and not extra.get('previous'):raise ValueError('每张纸条最多 8 个附件，请另建纸条或修改已有作品。源码已保留。')
+        if extra.get('expected_revision') is not None and current['revision']!=extra['expected_revision']:raise ValueError('纸条版本已变化，请重新读取后再修改。')
+        result=await self.renderer.request('/render',{'html':compile_html(body.source,strict=True),'format':body.format,'width':body.width,'height':body.height,'seconds':body.seconds,'require_ready':True})
+        if not validation_ok(result.get('validation')):raise ValueError('渲染器未提供匹配的隔离环境／就绪校验报告；尚未发布，请更新本机渲染服务。')
         data=base64.b64decode(result['data'],validate=True)
         if len(data)>32*1024*1024:raise ValueError('渲染输出过大。')
-        return self.save(board,post,body.title,body.format,data,result['mime'],source=body.source,width=body.width,height=body.height,seconds=body.seconds if body.format=='video' else None,**extra)
+        if result['mime']=='image/png':
+            with Image.open(io.BytesIO(data)) as image:
+                if all(lo==hi for lo,hi in image.convert('RGB').getextrema()):raise ValueError('预览只有单一颜色，未确认生成可见内容。请检查画布尺寸、绘制时机和坐标；源码已保留，尚未发布。')
+        row=self.save(board,post,body.title,body.format,data,result['mime'],source=body.source,width=body.width,height=body.height,seconds=body.seconds if body.format=='video' else None,**extra)
+        self.delivery.validated('artifact',row['id'],body.source,result['validation'])
+        return row
     async def upload(self,board,post,title,data,mime,origin='',actor='assistant'):
         if mime in ['image/png','image/jpeg','image/webp']:
             data=normalize_image('data:'+mime+';base64,'+base64.b64encode(data).decode());image=Image.open(io.BytesIO(data))
@@ -134,13 +160,15 @@ class Artifacts:
         async with self.lock:
             row=await self.publish(board,post,Visual.model_validate(args)) if name=='publish_visual' else await self.import_url(board,post,ImportMedia.model_validate(args)) if name=='import_media' else None
             if not row:raise ValueError('未知讨论工具。')
-        items=[{'type':'inputText','text':json.dumps({'saved':True,'artifact':self.info(row),'message':'已附在当前 AI 纸条上，文件和源码保存在 服务器。'},ensure_ascii=False)}]
+        items=[{'type':'inputText','text':json.dumps({'saved':True,'published':True,'artifact':self.info(row),'message':'已附在当前 AI 纸条上，文件和源码保存在 NAS。静态预览通过不代表所有交互均已测试。'},ensure_ascii=False)}]
         if row['mime']=='image/png':
             im=Image.open(row['path']);im.thumbnail((800,600));out=io.BytesIO();im.save(out,'PNG');items.append({'type':'inputImage','imageUrl':'data:image/png;base64,'+base64.b64encode(out.getvalue()).decode()})
         return {'success':True,'contentItems':items}
 
 def install_artifacts(app,repo,store,data,owner,protect):
     service=Artifacts(repo,data)
+    from .visual_routes import install_visual_routes
+    install_visual_routes(app,service,repo,owner,protect)
     def readable(key):
         try:row=service.get(key)
         except ValueError as e:raise HTTPException(404,str(e))
@@ -155,8 +183,10 @@ def install_artifacts(app,repo,store,data,owner,protect):
         try:return await service.renderer.request('/healthz')
         except ValueError:return {'ready':False}
     @app.post('/_assist/artifact-preview')
-    async def draft_preview(body:Visual,request:Request):
-        protect(request);return {'html':compile_html(body.source,str(request.base_url).rstrip('/'))}
+    async def draft_preview(body:Visual,request:Request,token:str=Query(default='',pattern='^(?:[0-9a-f]{32})?$')):
+        protect(request)
+        try:return {'html':compile_html(body.source,str(request.base_url).rstrip('/'),strict=True,token=token)}
+        except ValueError as error:raise HTTPException(422,str(error))
     @app.get('/_assist/artifacts/{key}')
     async def details(key:str):
         row=readable(key);return {**service.info(row),'source':row['source']}
@@ -167,20 +197,28 @@ def install_artifacts(app,repo,store,data,owner,protect):
     async def source(key:str):
         row=readable(key);return Response(row['source'],media_type='text/plain',headers={'Content-Disposition':'attachment; filename="visual-'+row['id']+'.html"'})
     @app.get('/_assist/artifacts/{key}/preview')
-    async def preview(key:str,request:Request):
+    async def preview(key:str,request:Request,token:str=Query(default='',pattern='^(?:[0-9a-f]{32})?$')):
         row=readable(key);origin=str(request.base_url).rstrip('/')
-        return HTMLResponse(compile_html(row['source'],origin),headers={'Content-Security-Policy':policy(origin)+'; sandbox allow-scripts','Referrer-Policy':'no-referrer'})
+        return HTMLResponse(compile_html(row['source'],origin,token=token),headers={'Content-Security-Policy':policy(origin)+'; sandbox allow-scripts','Referrer-Policy':'no-referrer'})
     @app.post('/_assist/artifacts/{key}/revise')
-    async def revise(key:str,body:Revise,request:Request):
+    async def revise(key:str,body:dict,request:Request):
         protect(request);row=editable(key)
+        attempt=service.delivery.start(row['board'],row['post'],'update_visual',{**body,'artifact_id':key})
         try:
+            body=Revise.model_validate(body);service.delivery.verify_retry(body.retry_of,row['board'])
             _,post=service.attached(row['board'],key)
             if post['status']=='running':raise ValueError('AI 正在写入这张纸条，请结束后再编辑作品。')
             if post['revision']!=body.post_revision:raise ValueError('纸条版本已变化，请刷新后再保存，源码草稿仍保留。')
             if service.lock.locked():raise ValueError('正在处理另一项媒体任务，请稍后再试。')
             async with service.lock:new=await service.publish(row['board'],row['post'],body,previous=key,expected_revision=body.post_revision,actor='user')
-            return service.info(new)
-        except ValueError as e:raise HTTPException(409,str(e))
+            info=service.info(new)
+            service.delivery.finish(attempt,{'success':True,'contentItems':[{'type':'inputText','text':json.dumps({'saved':True,'artifact':info})}]})
+            return info
+        except asyncio.CancelledError:
+            service.delivery.failed(attempt,'保存已取消；源码仍保留。');raise
+        except Exception as e:
+            service.delivery.failed(attempt,e)
+            raise HTTPException(409,'新版本未发布，源码已保留（提交 '+attempt+'）：'+str(e)[:1000])
     @app.post('/_assist/discussions/{board}/posts/{post}/media')
     async def upload(board:str,post:str,request:Request):
         protect(request);b=repo.board(board,owner);p=repo.post(post,board)

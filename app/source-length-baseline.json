@@ -1,0 +1,14 @@
+{
+  "version": "source-length-v1",
+  "characters": 3174,
+  "blocks": 59,
+  "book": "pi-and-agm-zh",
+  "book_title": "π 与 AGM",
+  "chapter": "chapters/ch01.html",
+  "start": "算术几何平均迭代",
+  "stop_before": "gauss-对基本极限公式的推导",
+  "title": "算术—几何平均迭代（含评论与练习）",
+  "calibrated_on": "2026-09-20",
+  "chapter_revision": "02d893ab30f03c5646e4d63dd61c41abb9c237768eb9b27b311602c9143cf24f",
+  "rule": "原始正文、TeX 公式源码、代码和图片替代文字的 NFC 字符数，去除空白；数学渲染副本不重复计数。"
+}

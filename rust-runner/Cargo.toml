@@ -1,0 +1,33 @@
+[package]
+name = "reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "reader"
+path = "main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+regex = "1"
+itertools = "0.14"
+ndarray = { version = "0.16", features = ["rayon"] }
+nalgebra = "0.33"
+num-complex = "0.4"
+rayon = "1.12"
+num-bigint = "0.4"
+num-rational = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+rand_distr = "0.4"
+statrs = "0.18"
+approx = "0.5"
+rustfft = "6"
+plotters = { version = "0.3", default-features = false, features = ["bitmap_backend", "bitmap_encoder", "line_series", "point_series", "full_palette", "ttf"] }
+
+[profile.dev]
+debug = 0
+opt-level = 1

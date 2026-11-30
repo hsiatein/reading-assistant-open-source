@@ -1,0 +1,71 @@
+{
+  "version": "8.0.1-648c4a8",
+  "compiler": "LLVM/Clang 8.0.1",
+  "commit": "648c4a89997a351eef75cdaec3ef5b89d4937dec",
+  "source": "https://raw.githubusercontent.com/binji/wasm-clang/648c4a89997a351eef75cdaec3ef5b89d4937dec/",
+  "files": {
+    "clang.wasm": {
+      "file": "clang.wasm.gz",
+      "sha256": "1c0109c0cdf10879300d546f6a27dbe37f1648439bcbbb4fa97b0e99f239c5f2",
+      "decoded_sha256": "2a466f0e990329d3230b869d04fc20803eae96a7feb3a3f6c93e25a77b8aed1d",
+      "bytes": 10529111,
+      "decoded_bytes": 31214472,
+      "gzip": true,
+      "git_blob": "3c0910b3ed586e50c5a7d8d597db94bb80991db7"
+    },
+    "lld.wasm": {
+      "file": "lld.wasm.gz",
+      "sha256": "951308e7d8f1b9d52f038310f7e2a47281c0e2efea3aa3b0160d8e85bf24011c",
+      "decoded_sha256": "36419ed202011765222098d7701218378b67f634d50f0a4625059ae2c9860f48",
+      "bytes": 6712811,
+      "decoded_bytes": 19490094,
+      "gzip": true,
+      "git_blob": "c1f29067d9b35cc8a5ca3c921cae419e36f99596"
+    },
+    "memfs.wasm": {
+      "file": "memfs.wasm.gz",
+      "sha256": "ec507db94b5b57c933a94f444c1abdea2ae5f9cdb329a6cdba6a61b9cd1ccb1f",
+      "decoded_sha256": "2c72ee42bd9430029dda8c6bafc9f37143f6fe88d5f1ea950a70259ab748bcfe",
+      "bytes": 18842,
+      "decoded_bytes": 345442,
+      "gzip": true,
+      "git_blob": "21455235f3d627e9f749223c29ae0c454855fd40"
+    },
+    "sysroot.tar": {
+      "file": "sysroot.tar.gz",
+      "sha256": "ccd62605c42527032f164f88e2e3c12f75f6a38fc61b8aea8ba78a10c8274b96",
+      "decoded_sha256": "2435a7b549af30c2be7ec249c405bc2e911ab0c6003012f0909ec3c131bff867",
+      "bytes": 1814571,
+      "decoded_bytes": 9297920,
+      "gzip": true,
+      "git_blob": "29235cde546a96dd14ad09a77e6d6dbac0c7d1af"
+    },
+    "shared.js": {
+      "file": "shared.js",
+      "sha256": "4de0be862bda1a7571c1f0632abe3c62c47a56e734cc6b703155805a4b160b1c",
+      "decoded_sha256": "4de0be862bda1a7571c1f0632abe3c62c47a56e734cc6b703155805a4b160b1c",
+      "bytes": 23973,
+      "decoded_bytes": 23973,
+      "gzip": false,
+      "git_blob": "2304ea301c2e1f1cf132340116ca9d5829c187cf"
+    },
+    "LICENSE": {
+      "file": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "decoded_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358,
+      "decoded_bytes": 11358,
+      "gzip": false,
+      "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    },
+    "LICENSE.llvm": {
+      "file": "LICENSE.llvm",
+      "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+      "decoded_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+      "bytes": 15140,
+      "decoded_bytes": 15140,
+      "gzip": false,
+      "git_blob": "24806ab4c9eb291db4d28e159901f7a0901b9fd1"
+    }
+  }
+}

@@ -24,7 +24,7 @@ function create({container,onState,onSentence,onCache,onFallback=()=>{}}){
   const valid=token=>token===generation&&phase==='playing';
   async function request(path,signal,body){const r=await fetch('/_assist/speech/'+path,{signal,method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Book-Assistant':'1'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.detail||'语音服务暂时不可用。');return data;}
   function wait(ms,signal){return new Promise(resolve=>{const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',finish);resolve();};const timer=setTimeout(finish,ms);signal.addEventListener('abort',finish,{once:true});if(signal.aborted)finish();});}
-  function next(token){if(!valid(token))return;save();index++;clearMedia();if(index>=chunks.length){generation++;release();phase='ended';save();onSentence(index);state('本节讲完了，可以重听或换一个小节。');}else playSentence();}
+  function next(token){if(!valid(token))return;save();index++;clearMedia();if(index>=chunks.length){generation++;release();phase='ended';save();onSentence(index);state('本节讲完了，可以重听或换一个小节。');window.BookCompanion?.trigger('lecture_end','本节讲稿已播放完毕',id);}else playSentence();}
   function bindAudio(token){audio.onended=()=>next(token);audio.onerror=()=>{if(valid(token))fallback(Error('音频加载失败'));};audio.onloadedmetadata=()=>{if(valid(token)&&seek>0){audio.currentTime=Math.min(seek,Math.max(0,audio.duration-.05));seek=0;}};if(audio.readyState>=1)audio.onloadedmetadata();audio.onplaying=()=>{if(valid(token))state('正在讲课');};audio.playbackRate=rate;}
   async function prepare(token){
     controller?.abort();controller=new AbortController();const signal=controller.signal;

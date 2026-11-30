@@ -1,0 +1,37 @@
+{
+  "version": "weblings-test7-d0cd7a9",
+  "source": "https://github.com/AngelOnFira/weblings",
+  "commit": "d0cd7a9f3af7d8249b3948ac0e19d2afc0d01633",
+  "tag": "artifacts-test-7",
+  "files": {
+    "rustc.wasm": {
+      "file": "rustc.wasm.gz",
+      "sha256": "c897eaed904486edc8ad181b5a4ce0109a659246e1a1c1f5f3a24f5a46172487",
+      "decoded_sha256": "41412081eefc3e08ec5664ed0748902a7e575e1f267898dcc64d412702df7e83",
+      "bytes": 19849383,
+      "decoded_bytes": 87871387,
+      "gzip": true
+    },
+    "sysroot-wasip1.bundle": {
+      "file": "sysroot-wasip1.bundle.gz",
+      "sha256": "524177edb8eb2759480c4b4490cce9c19496009c518c6eb938a4b1dc8888702c",
+      "decoded_sha256": "6dba13d6077cb7936ed6661cd1087bc9e92dc1d8b35903ecf22881c97ac3980b",
+      "bytes": 23411382,
+      "decoded_bytes": 71313335,
+      "gzip": true
+    }
+  },
+  "compiler": "rustc 1.96.0-dev",
+  "backend": "Cranelift 0.130.0 + clif2wasm + riwl",
+  "archives": {
+    "rustc-wasm.tar.zst": "a96f6d53afff3c95d6387def27f6ddb53a02575679dc6c981d60797c32dcd022",
+    "wasip1-sysroot.tar.zst": "4eedff7b0cd4330bfe226734b67751a97fac5572ac55392e93f9d3e4886a277d"
+  },
+  "shim_git_blobs": {
+    "debug.js": "bba3e42cc17b2d8ceb9fa337bb1482c358864421",
+    "fd.js": "28382033801bad9ed6a6ff2d09fe2b5c4affd487",
+    "fs_mem.js": "230a3a1e887c42f8be4b64aeb42604bd2823ab1f",
+    "wasi.js": "2e0f610121bb58e667b283a8102773ec0d272be6",
+    "wasi_defs.js": "73156d7e1526a819c4942ce9aecfea66feb7bf20"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "html2canvas",
+  "version": "1.4.1",
+  "license": "MIT",
+  "repository": "https://github.com/niklasvh/html2canvas",
+  "tarball": "https://registry.npmjs.org/html2canvas/-/html2canvas-1.4.1.tgz",
+  "integrity": "sha512-fPU6BHNpsyIhr8yyMpTLLxAbkaK8ArIBcmZIRiBLiDhjeqvXolaEmDGmELFuX9I4xDcaKKcJl+TKZLqruBbmWA==",
+  "files": {
+    "html2canvas-1.4.1.min.js": {
+      "bytes": 198689,
+      "sha256": "e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb"
+    },
+    "LICENSE.txt": {
+      "bytes": 1061,
+      "sha256": "86200ce4e92d9a22c41c8647a55f7a5fddff304ff89b4d36ecc699ed8c123d2c"
+    }
+  }
+}

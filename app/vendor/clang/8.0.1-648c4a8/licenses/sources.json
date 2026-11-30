@@ -1,0 +1,30 @@
+{
+  "libcxx-LICENSE.txt": {
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-8.0.1/libcxx/LICENSE.TXT",
+    "sha256": "c3b21ee90de785b9e45590253fd08fb22b269abccaadb175c4d96d7f420340cd"
+  },
+  "libcxxabi-LICENSE.txt": {
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-8.0.1/libcxxabi/LICENSE.TXT",
+    "sha256": "4ce86cf966c41a381f04ae1c82e22ea13043cd693fd726e26872620d49e94580"
+  },
+  "compiler-rt-LICENSE.txt": {
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-8.0.1/compiler-rt/LICENSE.TXT",
+    "sha256": "dd27f8c290bcdc8368549cd7cd98710a9dbdc34122f2e096a1edb97824ed4148"
+  },
+  "wasi-libc-LICENSE.txt": {
+    "source": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/8e8cc34aadefb45955e706503fe70f582b3e3606/LICENSE",
+    "sha256": "36d55e2e9b4626c721eb2d1bfad8ed0fd16a9a4b4985888a87123db6e8b33d94"
+  },
+  "wasi-components-LICENSE.txt": {
+    "source": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/8e8cc34aadefb45955e706503fe70f582b3e3606/basics/LICENSE",
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  "cloudlibc-LICENSE.txt": {
+    "source": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/8e8cc34aadefb45955e706503fe70f582b3e3606/libc-bottom-half/cloudlibc/LICENSE",
+    "sha256": "c8b789cf5a746611e6300a0cc7750dbf92b61912a709d04e639245f7290656d0"
+  },
+  "musl-COPYRIGHT.txt": {
+    "source": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/8e8cc34aadefb45955e706503fe70f582b3e3606/libc-top-half/musl/COPYRIGHT",
+    "sha256": "a3ae1b9fc5d4938f5734734383b9813d27a5652df23010c6f9d4c5419b239a41"
+  }
+}

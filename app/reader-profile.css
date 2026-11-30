@@ -1,0 +1,7 @@
+.ba-reader-profile{margin:18px 0;padding:16px;border:1px solid var(--ba-line,var(--line,#dcded2));border-radius:12px;background:rgba(184,155,96,.055);min-width:0}
+.ba-reader-profile label{display:block;font-size:14px;font-weight:600;margin-bottom:9px}
+.ba-reader-profile-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ba-reader-profile input{flex:1 1 190px;min-width:0;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c8b991;border-radius:8px;background:#fffdf7;color:inherit;font:inherit}
+.ba-reader-profile button{font:inherit;font-size:13px;white-space:nowrap}
+.ba-reader-profile small,.ba-reader-profile p{display:block;font-size:12px;line-height:1.6;margin:9px 0 0;color:var(--ba-muted,var(--muted,#647269));overflow-wrap:anywhere}
+.ba-reader-profile p:empty{display:none}

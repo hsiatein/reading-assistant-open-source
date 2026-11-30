@@ -75,7 +75,7 @@ INSTRUCTIONS='''你是中文技术书籍的阅读讲解老师。只回答读者�
 DISCUSSION_INSTRUCTIONS=INSTRUCTIONS.replace('只回答读者的问题，不操作文件、终端、浏览器或外部工具。','可以回答读者的问题，也可以使用本讨论板提供的 publish_visual、import_media、read_visual 工具创建学习材料。不得操作终端、主机文件或调用未提供的工具。').replace('不调用任何工具。','只调用上述讨论工具。')+'''
 当读者希望看示意图、动画或交互实验时，主动使用工具交付实际作品，不能仅用代码块代替已请求的作品。普通解释不必强行调用工具。
 publish_visual 可实际渲染 HTML/Canvas/SVG/Three.js 得到交互页面、PNG 或 MP4；import_media 可保存公开图片和视频直链。没有接入扩散绘图模型或生成式视频模型，不要声称具备这些能力。
-工具结果会自动附在当前回复中，文件及源码保存于 服务器。检查返回的真实截图／错误，必要时修改代码重新调用；不要假装已测试交互或视频内容。生成时清楚标注坐标、单位、参数含义及简化假设。JS 运行环境无外网，只提供本地 Three.js 和 OrbitControls；不要请求 CDN、读取父页面或 服务器 接口。视频需定义 window.renderFrame(t)，每帧以秒 t 确定状态，禁止依赖真实时钟。
+工具结果会自动附在当前回复中，文件及源码保存于 NAS。检查返回的真实截图／错误，必要时修改代码重新调用；不要假装已测试交互或视频内容。生成时清楚标注坐标、单位、参数含义及简化假设。JS 运行环境无外网，只提供本地 Three.js 和 OrbitControls；不要请求 CDN、读取父页面或 NAS 接口。视频需定义 window.renderFrame(t)，每帧以秒 t 确定状态，禁止依赖真实时钟。
 请读取已有作品源码后再修改复杂作品。'''
 
 DISCUSSION_INSTRUCTIONS=DISCUSSION_INSTRUCTIONS.replace('只调用上述讨论工具。','只调用本次提供的讨论工具。').replace('只根据提供的上下文讲解；相关原文不足时指出缺少的条件。','先结合初始上下文；需要更多原文时主动使用读取和搜索工具，不要因预览被截断就要求读者手工粘贴。')+'''
@@ -84,11 +84,12 @@ DISCUSSION_INSTRUCTIONS=DISCUSSION_INSTRUCTIONS.replace('只调用上述讨论�
 普通最终回答会自动保存为 AI 回复。需要独立总结或练习纸条时用 append_post。读者要求修改已有内容时，在当前板内用 update_post 或 update_visual：先读取最新内容和版本，再提交完整替换内容与具体原因，保留无关文字、附件和原作者；后端保留旧版本并标注 AI 修改。不要把对问题的回答变成未经请求的原文重写。同书其他讨论板只读。版本冲突时重新读取并结合新的内容，不能机械重试旧正文。不得修改当前正在生成的回复；它由最终回答自动保存。
 不要说自己只能读取最初的上下文；应使用已提供的工具获取所需资料，再说明仍缺少的信息。'''
 
+from .visual_contract import INSTRUCTIONS as VISUAL_INSTRUCTIONS
+DISCUSSION_INSTRUCTIONS+='\n'+VISUAL_INSTRUCTIONS
+
 def thread_options(discussion=False):
-    options=dict(cwd=os.getenv('CODEX_WORKSPACE','/workspace'),approvalPolicy='never',sandbox='read-only',
+    return dict(cwd=os.getenv('CODEX_WORKSPACE','/workspace'),approvalPolicy='never',sandbox='read-only',
                 developerInstructions=DISCUSSION_INSTRUCTIONS if discussion else INSTRUCTIONS,serviceName='book_assistant',
                 config={'web_search':'disabled','features.shell_tool':False,'features.apps':False,
                         'features.plugins':False,'features.multi_agent':False,'features.browser_use':False,
                         'features.computer_use':False,'features.image_generation':False,'features.hooks':False})
-    if os.getenv('ASSIST_MODEL'):options['model']=os.environ['ASSIST_MODEL']
-    return options

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>设置 · 阅读助手</title>
+<link rel="stylesheet" href="/_assist/assets/settings/ai-settings.css">
+<link rel="stylesheet" href="/_assist/assets/settings/companion.css">
+<link rel="stylesheet" href="/_assist/assets/reader-profile.css">
+<link rel="stylesheet" href="/_assist/assets/achievements/welcome.css">
+<link rel="stylesheet" href="/_assist/assets/settings/settings.css">
+<link rel="stylesheet" href="/_assist/assets/settings/site-navigation.css">
+<link rel="stylesheet" href="/_assist/assets/ui-fonts.css"></head>
+<body class="ba-settings-page" data-ba-welcome-settings-only>
+<header class="settings-header"><a class="settings-brand" href="/">✦ READING COMPANION</a><nav class="ba-site-nav" aria-label="页面导航"><a class="ba-site-link" href="/">返回书库</a><a class="ba-site-link" href="/achievements">成就 <span class="ba-user-level" data-ba-user-level>Lv.—</span></a><a class="ba-site-link" href="/settings" aria-current="page">设置</a></nav></header>
+<main><h1>让阅读更合心意。</h1><p class="settings-intro">个人称呼、阅读字号、搜索引擎、AI 服务、陪读偏好和数据备份，都在这里。</p>
+<div class="settings-layout"><nav class="settings-index" aria-label="设置分类"><a href="#profile">个人称呼</a><a href="#appearance">阅读字号</a><a href="#search">搜索引擎</a><a href="#ocr">公式 OCR</a><a href="#ai-features">AI 功能</a><a href="#ba-ai-settings">AI 供应商</a><a href="#ba-companion-settings">祥子陪读</a><a href="#welcome-settings">欢迎展示与语音</a><a href="#backups">数据备份</a></nav>
+<div class="settings-content">
+<section id="profile" data-ba-reader-profile aria-label="用户名设置"></section>
+<section id="appearance"><h2>阅读字号</h2>    <div class="ba-font-row"><label for="ba-font-size">正文字号</label><output id="ba-font-size-value" for="ba-font-size">原始字号</output><input id="ba-font-size" type="range" min="12" max="32" step="1" value="18"></div>
+    <div class="ba-font-row"><label for="ba-reply-size">助手回复字号</label><output id="ba-reply-size-value" for="ba-reply-size">原始字号</output><input id="ba-reply-size" type="range" min="12" max="28" step="1" value="14"></div>
+    <button id="ba-font-reset" type="button">恢复原始字号</button><p id="ba-settings-status" class="ba-reading-note" role="status">设置保存在 NAS，所有书籍共用。</p>
+<div class="font-preview"><span>正文字号预览</span><p>在一页书里，留一点空间给思考。</p><span>助手文字预览</span><p class="ba-font-reply-preview">把不懂的地方慢慢想清楚，也是一种进步。</p></div></section>
+    <section id="search" aria-labelledby="ba-search-title"><h2 id="ba-search-title">搜索引擎</h2>
+      <p>选中文字后，右键菜单中的“搜索”使用这里选择的引擎，在新标签页打开。</p>
+      <label for="ba-search-engine">默认搜索引擎</label>
+      <select id="ba-search-engine"><option value="google">Google（默认）</option><option value="bing">必应 Bing</option><option value="baidu">百度</option><option value="duckduckgo">DuckDuckGo</option></select>
+      <p id="ba-search-status" role="status">修改后自动保存，所有书籍共用。</p>
+    </section>
+    <section id="ocr" aria-labelledby="ba-formula-order-title"><h2 id="ba-formula-order-title">公式 OCR</h2>
+      <label for="ba-formula-order">识别结果显示顺序</label>
+      <select id="ba-formula-order"><option value="typst">Typst 优先 · Typst 在上，LaTeX 在下</option><option value="latex">LaTeX 优先 · LaTeX 在上，Typst 在下</option></select>
+      <p>两种格式都会保留，只调整上下顺序。默认 Typst 优先。</p>
+      <p id="ba-formula-order-status" role="status">修改后自动保存，所有书籍共用。</p>
+    </section>
+    <section id="ai-features" aria-labelledby="ba-ai-features-title">
+      <h2 id="ba-ai-features-title">AI 功能</h2>
+      <p>为每个功能分别选择供应商和模型。祥子陪读在下方陪读设置中配置。</p>
+      <fieldset data-ba-ai-routing-fields disabled><legend class="ba-sr">各功能的 AI 供应商</legend>
+        <div id="ba-ai-preferences"></div>
+        <button type="button" class="ba-primary" data-ba-ai-apply>保存并应用 AI 设置</button>
+      </fieldset>
+      <p class="ba-reading-note" data-ba-ai-status role="status">正在读取 AI 设置…</p>
+    </section>
+    <details id="ba-ai-settings">
+      <summary>AI 供应商</summary>
+      <p class="ba-reading-note">管理连接和密钥，服务从上到下作为默认及备用顺序。模型、能力和超时在各功能中设置。</p>
+      <fieldset id="ba-ai-fields" disabled><legend class="ba-sr">AI 提供方与功能首选</legend>
+        <div id="ba-ai-providers"></div><button id="ba-ai-add" type="button">＋ 添加兼容 API</button>
+        <label class="ba-ai-check"><input id="ba-ai-fallback" type="checkbox">连接失败、限流或服务异常时，按顺序尝试下一项</label>
+        <p class="ba-reading-note">备用服务使用该功能为它保存的模型；尚未选择模型的兼容 API 会跳过。已经输出或调用工具后不自动重试。</p>
+        <div class="ba-ai-save-actions"><button id="ba-ai-save" class="ba-primary" type="button">保存并应用 AI 设置</button></div>
+      </fieldset><button id="ba-ai-reload" type="button">重新读取配置与草稿</button><p id="ba-ai-settings-status" class="ba-reading-note" role="status">正在读取配置与自动保存的草稿。</p>
+    </details>
+
+    <section id="ba-companion-settings" aria-label="祥子陪读设置">
+      <h4>✦ 祥子陪读 · 彩虹屁</h4><p class="ba-reading-note">让祥子热热烈烈地夸你一句。只在前台触发，输入和朗读时让出声音。</p>
+      <fieldset data-ba-ai-routing-fields disabled><legend class="ba-sr">陪读 AI 供应商</legend>
+        <div data-ba-ai-feature="companion"></div>
+        <button type="button" data-ba-ai-apply>保存并应用 AI 设置</button>
+      </fieldset><p class="ba-reading-note" data-ba-ai-status role="status">正在读取 AI 设置…</p>
+      <fieldset id="ba-companion-fields" disabled><legend class="ba-sr">陪读开关与触发环节</legend>
+        <div class="ba-companion-switches"><label><input id="ba-companion-enabled" type="checkbox">开启陪读</label><label><input id="ba-companion-sound" type="checkbox">语音播报</label></div>
+        <div class="ba-companion-options"><label for="ba-companion-frequency">出现频率<select id="ba-companion-frequency"><option value="quiet">安静 · 至少间隔 15 分钟</option><option value="normal">偶尔 · 至少间隔 5 分钟</option><option value="lively">活跃 · 至少间隔 2 分钟</option></select></label><label for="ba-companion-style">说话风格<select id="ba-companion-style"><option value="composed">端庄温柔</option><option value="gentle">轻松鼓励</option><option value="proud">稍微傲娇</option></select></label></div>
+        <div class="ba-font-row"><label for="ba-companion-volume">播报音量</label><output id="ba-companion-volume-value" for="ba-companion-volume">65%</output><input id="ba-companion-volume" type="range" min="0" max="100" step="5" value="65"></div>
+        <p class="ba-reading-note">陪读只播放语音，不弹窗。允许哪些环节触发（开启后仍会随机抽取，不会每次都说）：</p><div id="ba-companion-triggers"></div>
+        <button id="ba-companion-preview" type="button" disabled>试听一句</button>
+      </fieldset><p id="ba-companion-status" class="ba-reading-note" role="status">正在读取陪读设置…</p>
+    </section>
+
+  <section id="welcome-settings" class="welcome-settings" aria-labelledby="welcome-settings-title"><div><h2 id="welcome-settings-title">欢迎设置</h2><p>打开或刷新书库、书页时展示 7 秒，点击任意位置可提前收起；已开始的欢迎语音会继续播完。</p></div><div class="welcome-controls"><label><input id="ba-welcome-enabled" type="checkbox" checked>展示等级与勋章</label><label><input id="ba-welcome-sound" type="checkbox" checked>播放欢迎语音</label><button id="ba-welcome-preview" type="button">预览欢迎</button></div><small>选择保存在当前浏览器。同等级语音复用缓存；祥子不可用时使用浏览器音色。</small></section>
+  <section id="backups" aria-labelledby="ba-backup-title"><h2 id="ba-backup-title">数据备份</h2>
+    <p>每天自动留一份阅读记录。新备份校验成功后，超出保留数量的旧备份按时间从早到晚清理。</p>
+    <div class="backup-stats"><div><span>已保存</span><strong id="ba-backup-count">—</strong></div><div><span>占用空间</span><strong id="ba-backup-bytes">—</strong></div></div>
+    <dl class="backup-times"><dt>最近备份</dt><dd id="ba-backup-last">—</dd><dt>下次备份</dt><dd id="ba-backup-next">—</dd></dl>
+    <form id="ba-backup-form"><fieldset id="ba-backup-fields" disabled><legend class="ba-sr">自动备份设置</legend>
+      <div class="backup-options"><label><input id="ba-backup-enabled" type="checkbox" checked>每天自动备份</label><label for="ba-backup-retain">最多保留 <input id="ba-backup-retain" type="number" min="1" max="1000" step="1" value="100" required> 份</label></div>
+      <div class="backup-actions"><button type="submit" class="ba-primary">保存备份设置</button><button id="ba-backup-run" type="button">立即备份</button></div>
+    </fieldset></form><button id="ba-backup-refresh" type="button">刷新备份状态</button>
+    <p id="ba-backup-status" role="status" aria-live="polite">正在读取备份状态…</p>
+    <p class="ba-reading-note">包括阅读进度、成就、讨论板、习题与批改、AI 对话、图片和视频、AI 配置及书籍注册信息。备份间隔 24 小时；服务恢复后补做到期备份，无需保持网页打开。</p>
+    <details class="backup-details"><summary>备份范围与存放位置</summary><p>不重复保存书籍正文、模型、语音和 OCR 缓存、部署日志；仅保存在浏览器中的偏好不在备份内。缩小保留数量后，会在下一次备份成功时清理。</p><p>包含 API 密钥和 Codex 登录信息，请作为私有数据保管。同盘备份用于误删或数据损坏后的恢复，不能替代异机备份。</p><p>目录：<code id="ba-backup-directory">—</code></p><ul id="ba-backup-recent" aria-label="最近五份备份"></ul></details>
+  </section>
+</div></div><footer class="settings-footer">设置与阅读记录保留在助手中；欢迎展示偏好保存在当前浏览器。</footer></main>
+<script src="/_assist/assets/achievements/medals.js"></script>
+<script src="/_assist/assets/achievements/welcome.js"></script>
+<script src="/_assist/assets/reader-profile.js"></script>
+<script src="/_assist/assets/settings/settings.js"></script>
+<script src="/_assist/assets/settings/backup-settings.js"></script>
+<script src="/_assist/assets/settings/ai-settings.js"></script>
+<script src="/_assist/assets/settings/companion.js"></script>
+</body></html>

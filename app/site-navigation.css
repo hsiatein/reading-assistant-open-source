@@ -1,0 +1,8 @@
+/* The same three destinations on books and standalone assistant pages. */
+.ba-site-nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px;letter-spacing:normal}
+.ba-site-nav a.ba-site-link,.ba-panel .ba-site-nav a.ba-site-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;box-sizing:border-box;padding:8px 13px;border:1px solid #196e5e;border-radius:9px;background:#196e5e;color:#fff;font:650 14px/1.5 var(--ba-font-ui,serif);text-decoration:none;white-space:nowrap;letter-spacing:normal;transition:background .15s}
+.ba-site-nav a.ba-site-link:hover,.ba-panel .ba-site-nav a.ba-site-link:hover{background:#145b4e;border-color:#145b4e;color:#fff}
+.ba-site-nav a.ba-site-link:focus-visible{outline:2px solid #218a7b;outline-offset:3px}
+.ba-site-nav a.ba-site-link[aria-current=page]{box-shadow:inset 0 -3px #bcdcc8}
+.ba-panel .ba-head{flex-wrap:wrap}.ba-panel .ba-head-actions{flex:1;justify-content:flex-end}
+.ba-library-page .ba-library-top{display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}

@@ -2,7 +2,7 @@
 
 ## 服务划分
 
-`assistant` 负责书籍代理、助手 UI、SQLite、Codex 子进程与音频队列；`demo-book` 只提供原创示例网页。`python` 和 `renderer` 使用无网络隔离容器，分别处理 Python 与 HTML/Three.js 渲染。没有给它们挂载主机目录、Docker socket 或助手数据卷。
+`assistant` 负责书籍代理、助手 UI、SQLite、Codex 子进程与音频队列；`demo-book` 只提供原创示例网页。`compose.code.yaml` 中的 Python、Julia、Rust、硬件和渲染容器在执行电脑运行，均无外网；服务器不保留代码执行器。没有给它们挂载主机目录、Docker socket 或助手数据卷。
 
 默认镜像使用 Linux 环境，建议可用内存至少 4 GB。GPU 只用于用户另外部署的 GPT-SoVITS；本项目的网页、Codex 连接和软件渲染不要求本机 GPU。初次构建可能较久，运行 `docker compose ps` 查看服务。
 
@@ -12,11 +12,11 @@
 
 ## 数据在哪里
 
-Compose 创建三个按项目命名的数据卷：`assistant-data`、`python-control` 和 `render-control`。
+服务器 Compose 使用 `assistant-data` 保存数据。本机计算 Compose 的 `python-control`、`julia-control`、`rust-control`、`hardware-control`、`render-control` 仅用于 Unix socket 通信。
 
 | 位置 | 内容 |
 | --- | --- |
-| assistant-data `/data/reader.sqlite3` | AI 会话、讲稿、讨论板、纸条和版本 |
+| assistant-data `/data/reader.sqlite3` | AI 会话、讲稿、讨论板、纸条、习题工作台、作答版本和运行结果 |
 | `/data/uploads`、`/data/artifacts` | 上传图片和生成作品 |
 | `/data/codex` | 使用者自己的 Codex 凭据及会话状态 |
 | `/data/speech` | 语音缓存、声音标识与句子元信息 |

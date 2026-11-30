@@ -1,0 +1,39 @@
+{
+  "renode": [
+    {
+      "title": "UART 串口与循环",
+      "code": "typedef unsigned int u32;\n#define REG(addr) (*(volatile u32 *)(addr))\nstatic void put(char c) {\n    while (REG(0x10013000) & 0x80000000u) {}\n    REG(0x10013000) = (u32)c;\n}\nint main(void) {\n    REG(0x10013008) = 1; // UART0 TX enable\n    volatile u32 count = 0;\n    for (u32 i = 0; i < 5; ++i) {\n        count += i;\n        put('0' + i);\n    }\n    put('\\n');\n    return 0;\n}\n"
+    },
+    {
+      "title": "GPIO 寄存器与位操作",
+      "code": "typedef unsigned int u32;\n#define REG(addr) (*(volatile u32 *)(addr))\nint main(void) {\n    REG(0x10012008) = 1u << 19; // output enable\n    volatile u32 mask = 1u << 19;\n    REG(0x1001200c) = mask;     // output high\n    volatile u32 value = REG(0x1001200c);\n    REG(0x1001200c) = 0;\n    return (int)value;\n}\n"
+    }
+  ],
+  "modelica": [
+    {
+      "title": "RC 电路充电",
+      "duration": 2,
+      "code": "model Main\n  parameter Real R = 1000 \"Resistance / Ohm\";\n  parameter Real C = 0.001 \"Capacitance / F\";\n  parameter Real Vs = 5 \"Supply / V\";\n  Real v(start=0, fixed=true) \"Capacitor voltage\";\n  Real i \"Current / A\";\nequation\n  i = (Vs-v)/R;\n  C*der(v) = i;\nend Main;\n"
+    },
+    {
+      "title": "电源内阻、电机与机械负载",
+      "duration": 5,
+      "code": "model Main\n  parameter Real V = 12 \"Open circuit voltage / V\";\n  parameter Real Rb = 0.2 \"Source internal resistance / Ohm\";\n  parameter Real R = 2 \"Winding resistance / Ohm\";\n  parameter Real L = 0.01 \"Winding inductance / H\";\n  parameter Real K = 0.1 \"Torque and back EMF constant\";\n  parameter Real J = 0.01 \"Rotor inertia / kg.m2\";\n  parameter Real friction = 0.001;\n  Real current(start=0, fixed=true);\n  Real speed(start=0, fixed=true) \"Angular speed / rad/s\";\n  Real terminalVoltage;\n  Real loadTorque;\nequation\n  terminalVoltage = V - Rb*current;\n  loadTorque = if time < 2 then 0 else 0.15;\n  L*der(current) = terminalVoltage - R*current - K*speed;\n  J*der(speed) = K*current - friction*speed - loadTorque;\nend Main;\n"
+    },
+    {
+      "title": "标准库：弹簧质量阻尼系统",
+      "duration": 5,
+      "code": "model Main\n  Modelica.Mechanics.Translational.Components.Fixed fixed;\n  Modelica.Mechanics.Translational.Components.SpringDamper spring(c=10,d=0.5);\n  Modelica.Mechanics.Translational.Components.Mass mass(m=1,s(start=1,fixed=true),v(start=0,fixed=true));\nequation\n  connect(fixed.flange,spring.flange_a);\n  connect(spring.flange_b,mass.flange_a);\nend Main;\n"
+    }
+  ],
+  "verilator": [
+    {
+      "title": "计数器与复位波形",
+      "code": "module Main;\n  reg clk = 0;\n  reg reset = 1;\n  reg [3:0] count = 0;\n  always #5 clk = ~clk;\n  always @(posedge clk)\n    if (reset) count <= 0;\n    else count <= count + 1;\n  initial begin\n    $dumpfile(\"wave.vcd\");\n    $dumpvars(0, Main);\n    #12 reset = 0;\n    #100 $display(\"count=%0d\", count);\n    $finish;\n  end\nendmodule\n"
+    },
+    {
+      "title": "非阻塞赋值：两个寄存器交换",
+      "code": "module Main;\n  reg clk = 0;\n  reg [7:0] a = 3, b = 7;\n  always #5 clk = ~clk;\n  always @(posedge clk) begin\n    a <= b;\n    b <= a;\n  end\n  initial begin\n    $dumpfile(\"wave.vcd\");\n    $dumpvars(0, Main);\n    #40 $finish;\n  end\nendmodule\n"
+    }
+  ]
+}

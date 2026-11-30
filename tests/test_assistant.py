@@ -19,6 +19,11 @@ def image_url():
     out=io.BytesIO();Image.new('RGB',(32,32),'red').save(out,'PNG')
     return 'data:image/png;base64,'+base64.b64encode(out.getvalue()).decode()
 
+
+def rendered_image():
+    out=io.BytesIO();im=Image.new('RGB',(32,32),'red');im.putpixel((0,0),(0,0,255));im.save(out,'PNG')
+    return {'data':base64.b64encode(out.getvalue()).decode(),'mime':'image/png','validation':{'version':1,'environment':'sandbox-opaque','readiness':'explicit','static_preview':'passed','interaction':'not_tested'}}
+
 class ContentTests(unittest.TestCase):
     def test_tex_row_breaks_and_norms_survive_markdown(self):
         tex=r'$A=\begin{bmatrix}0.5&2\\0&0.5\end{bmatrix},\quad\|A\|_2$'
@@ -58,7 +63,7 @@ class ContentTests(unittest.TestCase):
         self.assertFalse(result.select('script[src*="read-aloud"],link[href*="read-aloud"]'))
         self.assertIsNotNone(result.select_one('script[src="keep.js"]'))
         self.assertEqual(len(result.select('#ba-feature-read #ba-read-play')),1)
-        self.assertEqual(len(result.select('[role="tab"]')),5)
+        self.assertEqual(len(result.select('[role="tab"]')),7)
         self.assertIsNone(result.select_one('#ba-comment-card'))
         self.assertIn('添加讨论板',result.select_one('#ba-read-comment').text)
         self.assertEqual(result.main.get_text(),BeautifulSoup(HTML,'html.parser').main.get_text())
@@ -74,22 +79,28 @@ class ContentTests(unittest.TestCase):
         self.assertNotIn('<script>evil()',result)
 
     def test_lesson_is_scoped_to_registered_chapter_and_keeps_original_prose(self):
-        from app import lessons
-        with tempfile.TemporaryDirectory() as temp,patch.object(lessons,'ROOT',Path(temp)):
-            folder=Path(temp)/'example';folder.mkdir()
-            (folder/'lesson.json').write_text(json.dumps({'title':'Example','video':'film.mp4','narration':'embedded','cues':[{'start':0,'end':10,'title':'One','text':'An explanation.'}]}))
-            book={'id':'demo','title':'Demo','lessons':{'ch01.html':'example'}}
-            result=BeautifulSoup(compose_page(HTML,book,'ch01.html','',''),'html.parser')
-            lesson=result.select_one('#ba-lesson');self.assertIsNotNone(lesson)
-            self.assertEqual(lesson.video.source['src'],'/_assist/lessons/example/film.mp4')
-            self.assertEqual(lesson['data-narration'],'embedded');lesson.decompose()
-            self.assertEqual(result.main.get_text(),BeautifulSoup(HTML,'html.parser').main.get_text())
-            self.assertNotIn('id="ba-lesson"',compose_page(HTML,book,'other.html','',''))
+        book={'id':'d2l-pytorch-zh','title':'动手学深度学习'}
+        result=BeautifulSoup(compose_page(HTML,book,'chapters/ch08-recurrent-neural-networks/index.html','',''),'html.parser')
+        lesson=result.select_one('#ba-lesson');self.assertIsNotNone(lesson)
+        self.assertEqual(lesson.video.source['src'],'/_assist/lessons/d2l-rnn/rnn-memory-narrated.mp4')
+        self.assertEqual(lesson['data-narration'],'embedded')
+        cues=json.loads(lesson.select_one('#ba-lesson-cues').string)
+        self.assertEqual(len(cues),12);self.assertGreater(cues[-1]['end'],200)
+        self.assertEqual(cues[0]['start'],0)
+        for i,cue in enumerate(cues):
+            self.assertGreater(cue['end']-cue['start'],cue['audio']['seconds'])
+            if i:self.assertAlmostEqual(cue['start'],cues[i-1]['end'])
+        lesson.decompose()
+        self.assertEqual(result.main.get_text(),BeautifulSoup(HTML,'html.parser').main.get_text())
+        for path in ['chapters/ch01/index.html','print.html']:
+            self.assertNotIn('id="ba-lesson"',compose_page(HTML,book,path,'',''))
 
 class ServiceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        main.codex=Codex([sys.executable,str(Path(__file__).with_name('fake_codex.py'))])
+        # Keep the same provider adapter used in production; only replace its
+        # native protocol peer, so status, routing and cleanup remain exercised.
+        main.codex.codex=Codex([sys.executable,'-X','utf8',str(Path(__file__).with_name('fake_codex.py'))])
         cls.client=TestClient(main.app).__enter__()
         cls.original_http=main.http
         async def handler(request):
@@ -103,11 +114,11 @@ class ServiceTests(unittest.TestCase):
     def setUp(self):
         self.client.cookies.clear()
     def test_lesson_video_supports_byte_ranges_and_static_paths_are_confined(self):
-        with tempfile.TemporaryDirectory(dir=main.ROOT/'static/lessons') as temp:
-            video=Path(temp)/'sample.mp4';data=b'Video range transport fixture.'*10;video.write_bytes(data)
-            r=self.client.get('/_assist/lessons/'+Path(temp).name+'/sample.mp4',headers={'Range':'bytes=0-31'})
-            self.assertEqual(r.status_code,206);self.assertEqual(r.content,data[:32])
-            self.assertEqual(r.headers['content-range'],f'bytes 0-31/{len(data)}')
+        for name in ['rnn-memory.mp4','rnn-memory-narrated.mp4']:
+            video=main.ROOT/'static/lessons/d2l-rnn'/name
+            r=self.client.get('/_assist/lessons/d2l-rnn/'+name,headers={'Range':'bytes=0-31'})
+            self.assertEqual(r.status_code,206);self.assertEqual(r.content,video.read_bytes()[:32])
+            self.assertEqual(r.headers['content-range'],f'bytes 0-31/{video.stat().st_size}')
             self.assertEqual(r.headers['content-type'],'video/mp4')
         self.assertEqual(self.client.get('/_assist/lessons/%2e%2e/%2e%2e/main.py').status_code,404)
     def wait_done(self,key):
@@ -117,6 +128,33 @@ class ServiceTests(unittest.TestCase):
             lines=block.splitlines();event=next((l[7:] for l in lines if l.startswith('event: ')),None);data=next((l[6:] for l in lines if l.startswith('data: ')),None)
             if event and data:events.append((event,json.loads(data)))
         self.assertEqual(events[-1][0],'done');return events[-1][1]
+    def test_grade_sends_extended_context_and_explicit_reference_lookup_instructions(self):
+        key=uuid.uuid4().hex
+        blocks=[{'id':f'block-{i}','section':'exercise','fragment':'exercise','heading_level':0,'part_offset':0,'text':f'原文段落 {i}'} for i in range(140)]
+        blocks[-1].update(text='本章参考答案：题 1 的提示',section='answers',heading_level=2)
+        source={'chapter':'index.html','title':'习题与提示','sha256':'b'*64,'blocks':blocks,'links':[]}
+        document={'title':'批改上下文测试','prompt':'题 1','anchor':{'version':1,'block_id':'','index':5,'quote':'原文段落 5','edge':'after','dy':0,'ratio':1,'x':.5,'fallback_y':0},'cells':[{'id':uuid.uuid4().hex,'kind':'markdown','source':'我的推导'}]}
+        created=self.client.post('/_assist/notebooks',headers=self.headers,json={'id':key,'book':'sample','chapter':'index.html','document':document})
+        self.assertEqual(created.status_code,200)
+        with patch.object(main.context_library,'page',AsyncMock(return_value=source)), patch.object(main.codex,'call',wraps=main.codex.call) as calls:
+            response=self.client.post('/_assist/notebooks/'+key+'/grade',headers=self.headers,json={'revision':1,'verify':False})
+            self.assertEqual(response.status_code,200)
+            for _ in range(100):
+                grade=self.client.get('/_assist/notebooks/'+key).json()['grades'][0]
+                if grade['job']:break
+                time.sleep(.01)
+            self.assertIsNotNone(grade['job']);self.assertEqual(self.wait_done(grade['job'])['status'],'completed')
+            started=next(c.args[1] for c in calls.call_args_list if c.args[0]=='thread/start')
+            self.assertIn('后续章节、书末或附录',started['developerInstructions'])
+            self.assertIn('即使查到了书中完整答案',started['developerInstructions'])
+            self.assertTrue({'read_exercise','read_section','search_book','get_book_outline'} <= {t['name'] for t in started['dynamicTools']})
+            turn=next(c.args[1] for c in calls.call_args_list if c.args[0]=='turn/start')
+            payload=json.loads(turn['input'][0]['text'].split('\n',1)[1].split('\n\n读者的问题：',1)[0])
+            self.assertIn('题 1 的提示',payload['source_excerpt'])
+            self.assertTrue(payload['book_context']['coverage']['full_chapter'])
+            self.assertEqual(payload['book_context']['possible_reference_sections'][0]['id'],'answers')
+            self.assertEqual(payload['reader_answer_snapshot']['cells'][0]['source'],'我的推导')
+
     def test_anonymous_can_read_and_ask_without_login(self):
         r=self.client.get('/b/sample/');self.assertEqual(r.status_code,200)
         self.assertIn('id="ba-panel"',r.text);self.assertIn('server-composed',r.headers['x-book-assistant'])
@@ -265,7 +303,7 @@ class ServiceTests(unittest.TestCase):
         image_id=history['messages'][0]['images'][0];self.assertEqual(self.client.get('/_assist/images/'+image_id).status_code,200)
         self.client.cookies.clear();self.assertEqual(self.client.get('/_assist/images/'+image_id).content,normalize_image(image_url()))
     def test_unknown_book_thread_and_extra_fields(self):
-        for payload,code in [({'book':'evil','chapter':'a','question':'x'},404),({'book':'sample','chapter':'a','question':'x','conversation':'服务器-existing-thread'},404),({'book':'sample','chapter':'a','question':'x','cwd':'/'},422),({'book':'sample','chapter':'../secret','question':'x'},400)]:
+        for payload,code in [({'book':'evil','chapter':'a','question':'x'},404),({'book':'sample','chapter':'a','question':'x','conversation':'NAS-existing-thread'},404),({'book':'sample','chapter':'a','question':'x','cwd':'/'},422),({'book':'sample','chapter':'../secret','question':'x'},400)]:
             self.assertEqual(self.client.post('/_assist/ask',headers=self.headers,json=payload).status_code,code)
     def test_cancel(self):
         r=self.client.post('/_assist/ask',headers=self.headers,json={'book':'sample','chapter':'index.html','question':'慢速'}).json()
@@ -301,6 +339,53 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.client.post(url,json=change,headers=self.headers).status_code,409)
         restored=self.client.post(state,json={'revision':2,'deleted':False},headers=self.headers).json()
         self.assertEqual(len(restored['posts']),2);self.assertEqual(restored['posts'][0]['created'],post['created'])
+
+    def test_typst_paper_format_persists_through_edits_and_history(self):
+        key,row=self.discussion(text='= 推导\n$ sum_(i=1)^n i $',kind='typst')
+        self.assertEqual(row['posts'][0]['kind'],'typst');self.assertEqual(row['posts'][0]['html'],'')
+        base='/_assist/discussions/'+key+'/posts/'+key
+        edited=self.client.post(base,json={'text':'$ x^2 $','revision':1},headers=self.headers)
+        self.assertEqual(edited.status_code,200,edited.text);self.assertEqual(edited.json()['kind'],'typst')
+        changed=self.client.post(base,json={'text':'**Markdown**','kind':'markdown','revision':2},headers=self.headers)
+        self.assertEqual(changed.status_code,200);self.assertIn('<strong>',changed.json()['html'])
+        old=self.client.get(base+'/versions/1').json()
+        self.assertTrue(old['format_changed']);self.assertEqual(old['snapshot']['kind'],'typst')
+        restored=self.client.post(base+'/restore',json={'revision':3,'target_revision':1},headers=self.headers)
+        self.assertEqual(restored.status_code,200,restored.text);self.assertEqual(restored.json()['kind'],'typst')
+        self.assertEqual(restored.json()['text'],row['posts'][0]['text'])
+
+    def test_legacy_snapshot_restores_markdown_and_format_matters_for_retry(self):
+        key,row=self.discussion(text='同一源码')
+        base='/_assist/discussions/'+key+'/posts/'+key
+        snap=main.discussions.versions.get(key,1)['snapshot'];snap.pop('kind')
+        main.store.db.execute('UPDATE discussion_post_versions SET snapshot=? WHERE post=? AND revision=1',(json.dumps(snap),key));main.store.db.commit()
+        retry=self.client.post(base,json={'text':'同一源码','kind':'typst'},headers=self.headers)
+        self.assertEqual(retry.status_code,409)
+        self.assertEqual(self.client.post(base,json={'text':'同一源码','kind':'typst','revision':1},headers=self.headers).status_code,200)
+        restored=self.client.post(base+'/restore',json={'revision':2,'target_revision':1},headers=self.headers)
+        self.assertEqual(restored.json()['kind'],'markdown')
+
+    def test_paper_format_limits_and_markdown_preview_protection(self):
+        body=self.comment_body(chapter='index.html',text='x',kind='html')
+        url='/_assist/discussions/'+uuid.uuid4().hex
+        self.assertEqual(self.client.post(url,json=body,headers=self.headers).status_code,422)
+        body.update(kind='typst',text='x'*60001)
+        self.assertEqual(self.client.post(url,json=body,headers=self.headers).status_code,422)
+        self.assertEqual(self.client.get(url).status_code,404)
+        preview='/_assist/discussions/markdown'
+        data={'text':'**粗体** <script>evil()</script> $a_b$'}
+        r=self.client.post(preview,json=data,headers=self.headers)
+        self.assertEqual(r.status_code,200);self.assertIn('<strong>',r.json()['html']);self.assertNotIn('<script>',r.json()['html'])
+        self.assertEqual(self.client.post(preview,json=data,headers={**self.headers,'Origin':'https://evil.test'}).status_code,403)
+
+    def test_ai_tools_read_and_preserve_typst_and_can_append_typst(self):
+        key,row=self.discussion(text='$ x^2 $',kind='typst')
+        call=lambda name,args:asyncio.run(main.discussion_tools.call(key,key,name,args))
+        read=call('read_post',{'post_id':key});self.assertIn('"kind": "typst"',read['contentItems'][0]['text'])
+        call('update_post',{'post_id':key,'revision':1,'text':'$ x^3 $','reason':'修正'})
+        self.assertEqual(main.discussions.post(key,key)['kind'],'typst')
+        call('append_post',{'text':'= 补充\n$ x^4 $','kind':'typst'})
+        self.assertEqual(main.discussions.posts(key)[-1]['kind'],'typst')
 
     def test_discussion_move_preserves_posts_history_and_rejects_stale_or_invalid_requests(self):
         ids=self.client.post('/_assist/discussions/images',json={'images':[image_url()]},headers=self.headers).json()['images']
@@ -370,10 +455,82 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(repo.post(key,key)['text'],'编辑过的讨论');self.assertEqual(s.comment(key,'reader'),before)
             self.assertEqual(len(repo.posts(key)),1);s.db.close()
 
+    def test_single_post_deletion_preserves_board_replies_assets_and_restores_by_revision(self):
+        image=self.client.post('/_assist/discussions/images',json={'images':[image_url()]},headers=self.headers).json()['images'][0]
+        key,row=self.discussion(text='准备删除的纸条',images=[image])
+        child=uuid.uuid4().hex;base='/_assist/discussions/'+key
+        added=self.client.post(base+'/posts/'+child,json={'text':'保留这条引用','reply_to':key},headers=self.headers)
+        self.assertEqual(added.status_code,200)
+        url=base+'/posts/'+key+'/state'
+        self.assertEqual(self.client.post(url,json={'revision':1,'deleted':True}).status_code,403)
+        result=self.client.post(url,json={'revision':1,'deleted':True},headers=self.headers)
+        self.assertEqual(result.status_code,200,result.text)
+        board=result.json();self.assertFalse(board['deleted'])
+        self.assertEqual([p['id'] for p in board['posts']],[child])
+        deleted=board['deleted_posts'][0];self.assertTrue(deleted['deleted'])
+        self.assertEqual(deleted['assets'][0]['id'],image)
+        self.assertEqual(board['posts'][0]['reply_to'],key)
+        self.assertIsNone(main.discussions.post(key,key))
+        with self.assertRaises(ValueError):main.discussion_tools.post(key,'sample')
+        edited=self.client.post(base+'/posts/'+child,json={'text':'引用保留，仍能编辑','reply_to':key,'revision':1},headers=self.headers)
+        self.assertEqual(edited.status_code,200,edited.text)
+        self.assertEqual(edited.json()['reply_to'],key)
+        self.assertEqual(self.client.post(url,json={'revision':1,'deleted':False},headers=self.headers).status_code,409)
+        listing=self.client.get('/_assist/discussions?book=sample&chapter=index.html').json()
+        brief=next(r for r in listing if r['id']==key)
+        self.assertEqual(brief['count'],1);self.assertEqual(brief['preview'],'引用保留，仍能编辑')
+        restored=self.client.post(url,json={'revision':deleted['revision'],'deleted':False},headers=self.headers).json()
+        self.assertEqual([p['id'] for p in restored['posts']],[key,child])
+        self.assertEqual(restored['deleted_posts'],[])
+        self.assertEqual(restored['posts'][0]['assets'],deleted['assets'])
+        self.assertEqual(restored['posts'][0]['text'],'准备删除的纸条')
+        self.assertEqual(restored['posts'][0]['version_count'],3)
+
+    def test_delete_failed_ai_entry_but_reject_running_and_wrong_board(self):
+        key,_=self.discussion(text='原问题');other,_=self.discussion(text='另一个讨论板')
+        reply=uuid.uuid4().hex
+        main.discussions.add_post(reply,key,'assistant','失败的回复',[],key,status='failed')
+        path='/_assist/discussions/'+key+'/posts/'+reply+'/state'
+        wrong='/_assist/discussions/'+other+'/posts/'+reply+'/state'
+        self.assertEqual(self.client.post(wrong,json={'revision':1,'deleted':True},headers=self.headers).status_code,404)
+        board=self.client.post(path,json={'revision':1,'deleted':True},headers=self.headers).json()
+        self.assertEqual([p['id'] for p in board['posts']],[key])
+        self.assertEqual(board['deleted_posts'][0]['status'],'failed')
+        running=uuid.uuid4().hex
+        main.discussions.add_post(running,key,'assistant','',[],key,status='running')
+        response=self.client.post('/_assist/discussions/'+key+'/posts/'+running+'/state',json={'revision':1,'deleted':True},headers=self.headers)
+        self.assertEqual(response.status_code,409);self.assertIn('停止',response.json()['detail'])
+        main.discussions.finish(running,'已停止','interrupted')
+
+    def test_wolfram_tool_is_available_in_normal_ai_and_discussion_replies(self):
+        with patch.dict(os.environ,{'WOLFRAM_RUNNER_URL':'http://wolfram.test'}),patch.object(main.wolfram,'tool',new_callable=AsyncMock) as compute:
+            compute.return_value={'success':True,'contentItems':[{'type':'inputText','text':'-Cos[x]'}]}
+            task=self.client.post('/_assist/ask',json={'book':'sample','chapter':'index.html','question':'Wolfram联调'},headers=self.headers).json()
+            self.assertIn('True',self.wait_done(task['job'])['text']);self.assertIsNone(compute.call_args.kwargs['board'])
+            key,row=self.discussion(text='Wolfram联调')
+            task=self.client.post('/_assist/discussions/'+key+'/ask',json={'post':key},headers=self.headers).json()
+            self.assertIn('True',self.wait_done(task['job'])['text']);self.assertEqual(compute.call_args.kwargs['board'],key)
+            self.assertEqual(compute.await_count,2)
+
+    def test_final_delivery_gate_rejects_visual_promises_without_verified_attachment(self):
+        key,_=self.discussion(text='普通问题')
+        task=self.client.post('/_assist/discussions/'+key+'/ask',json={'post':key,'visual_expected':True},headers=self.headers).json()
+        done=self.wait_done(task['job']);self.assertEqual(done['status'],'failed');self.assertIn('交付检查未通过',done['text'])
+        self.assertEqual(self.client.get('/_assist/discussions/'+key).json()['posts'][-1]['status'],'failed')
+
+    def test_tool_failure_is_reported_to_reader_and_preserves_source_even_if_model_finishes(self):
+        key,_=self.discussion(text='工具联调：生成一个交互图')
+        with patch.object(main.artifacts.renderer,'request',new_callable=AsyncMock,side_effect=ValueError('CSP blocked script')):
+            task=self.client.post('/_assist/discussions/'+key+'/ask',json={'post':key},headers=self.headers).json();done=self.wait_done(task['job'])
+        self.assertEqual(done['status'],'failed');tool=next(d for e,d in main.jobs[task['job']].events if e=='tool')
+        self.assertFalse(tool['success']);self.assertIn('CSP',tool['detail']);self.assertTrue(tool['attempt_id'])
+        record=self.client.get('/_assist/discussions/'+key+'/visual-attempts/'+tool['attempt_id']).json()
+        self.assertEqual(record['args']['source'],'<canvas></canvas>')
+
     def test_dynamic_tool_publishes_to_bound_reply_and_keeps_assets_when_editing(self):
         key,row=self.discussion(text='工具联调：生成一个交互图')
         with patch.object(main.artifacts.renderer,'request',new_callable=AsyncMock) as renderer:
-            renderer.return_value={'data':image_url().split(',')[1],'mime':'image/png'}
+            renderer.return_value=rendered_image()
             task=self.client.post('/_assist/discussions/'+key+'/ask',json={'post':key},headers=self.headers).json()
             done=self.wait_done(task['job']);self.assertIn('True',done['text']);self.assertEqual(renderer.await_count,1)
         row=self.client.get('/_assist/discussions/'+key).json();post=row['posts'][-1]
@@ -390,7 +547,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(r.status_code,200,r.text);old=r.json();post=self.client.get('/_assist/discussions/'+key).json()['posts'][0]
         body={'title':'新图','format':'interactive','source':'<h1>新图</h1><script>console.log(1)</script>','post_revision':post['revision']}
         with patch.object(main.artifacts.renderer,'request',new_callable=AsyncMock) as renderer:
-            renderer.return_value={'data':image_url().split(',')[1],'mime':'image/png'}
+            renderer.return_value=rendered_image()
             new=self.client.post('/_assist/artifacts/'+old['id']+'/revise',json=body,headers=self.headers)
             self.assertEqual(new.status_code,200,new.text);self.assertEqual(new.json()['previous'],old['id'])
             self.assertEqual(self.client.post('/_assist/artifacts/'+old['id']+'/revise',json=body,headers=self.headers).status_code,409)
@@ -450,7 +607,7 @@ class ServiceTests(unittest.TestCase):
         png=base64.b64decode(image_url().split(',')[1]);old=asyncio.run(main.artifacts.upload(key,key,'图',png,'image/png'))
         revision=main.discussions.post(key,key)['revision']
         with patch.object(main.artifacts.renderer,'request',new_callable=AsyncMock) as renderer:
-            renderer.return_value={'data':image_url().split(',')[1],'mime':'image/png'}
+            renderer.return_value=rendered_image()
             r=asyncio.run(main.discussion_tools.call(key,key,'update_visual',{'artifact_id':old['id'],'post_revision':revision,'title':'新图','format':'interactive','source':'<p>new</p>','reason':'补充图形说明'}))
         new=json.loads(r['contentItems'][0]['text'])['artifact'];self.assertEqual(new['previous'],old['id'])
         current=main.discussions.post(key,key)
@@ -458,7 +615,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(restored['assets'][0]['id'],old['id']);self.assertEqual(self.client.get('/_assist/artifacts/'+new['id']).json()['source'],'<p>new</p>')
 
     def test_external_gateway_search_root_mapping_and_resource_policy(self):
-        from test_external_books import BOOK,HTML as EXTERNAL_HTML
+        from tests.test_external_books import BOOK,HTML as EXTERNAL_HTML
         seen=[]
         async def fetch(request):
             seen.append(request.url.path)

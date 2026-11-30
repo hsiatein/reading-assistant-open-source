@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!constraints.txt
+!server.py
+!fast_decode.py
+!asr_kernels.py
+!audio_decode.py
+!audio_attention.py
+!TRANSFORMERS-LICENSE.txt

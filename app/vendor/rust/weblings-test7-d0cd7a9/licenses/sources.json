@@ -1,0 +1,92 @@
+{
+  "weblings-LICENSE.txt": {
+    "sha256": "bcba9b4483221536f2217cc584da9a487e396c9e4a33f21ba1e08de6cfa16801"
+  },
+  "builder-LICENSE.txt": {
+    "sha256": "bcba9b4483221536f2217cc584da9a487e396c9e4a33f21ba1e08de6cfa16801"
+  },
+  "rust-COPYRIGHT.txt": {
+    "sha256": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af"
+  },
+  "rust-LICENSE-APACHE.txt": {
+    "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+  },
+  "rust-LICENSE-MIT.txt": {
+    "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1"
+  },
+  "wasi-LICENSE-MIT.txt": {
+    "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+  },
+  "wasi-LICENSE-APACHE.txt": {
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  "rust-fork-Cargo.lock": {
+    "sha256": "dff8dac1e51242f505046e1e800dd261af1bc9a684ee4cae205b2e50d6151d79"
+  },
+  "rust-fork-license-metadata.json": {
+    "sha256": "7c693ea746d879a27c3db8ae26131090d0cd89c36f79550ea6674b97e2da9a03"
+  },
+  "rust-1.96.0-COPYRIGHT.html.gz": {
+    "source": "https://static.rust-lang.org/dist/rustc-1.96.0-x86_64-unknown-linux-gnu.tar.xz",
+    "member": "rustc-1.96.0-x86_64-unknown-linux-gnu/rustc/share/doc/rust/COPYRIGHT.html",
+    "decoded_sha256": "139ebc62da648fa8dfea9d11ca6919ac417e8bfaffa08795341a414097a1fe24"
+  },
+  "waffle-0.3.0": {
+    "source": "https://static.crates.io/crates/waffle/waffle-0.3.0.crate",
+    "crate_sha256": "fda3a57abcb77cf0dc144b15bb718d34a9ef00926774f15f87a8dbd2761941c8",
+    "license_files": [
+      "LICENSE"
+    ],
+    "wasmtime_license_source": "https://raw.githubusercontent.com/bytecodealliance/wasmtime/v43.0.0/LICENSE"
+  },
+  "pulley-interpreter-43.0.0": {
+    "source": "https://static.crates.io/crates/pulley-interpreter/pulley-interpreter-43.0.0.crate",
+    "crate_sha256": "7975f0975fa2c047bf47d617bdf716689e42ee82b159bd000ead7330d7697a1b",
+    "license_files": [
+      "LICENSE"
+    ],
+    "wasmtime_license_source": "https://raw.githubusercontent.com/bytecodealliance/wasmtime/v43.0.0/LICENSE"
+  },
+  "pulley-macros-43.0.0": {
+    "source": "https://static.crates.io/crates/pulley-macros/pulley-macros-43.0.0.crate",
+    "crate_sha256": "a210c0386ef0ddedb337ec99b91e560ae9c341415ef75958cb39ddb537bb0c84",
+    "license_files": [
+      "LICENSE"
+    ],
+    "wasmtime_license_source": "https://raw.githubusercontent.com/bytecodealliance/wasmtime/v43.0.0/LICENSE"
+  },
+  "cranelift-jit-0.130.0": {
+    "source": "https://static.crates.io/crates/cranelift-jit/cranelift-jit-0.130.0.crate",
+    "crate_sha256": "41836de8321b303d3d4188e58cc09c30c7645337342acfcfb363732695cae098",
+    "license_files": [
+      "LICENSE"
+    ],
+    "wasmtime_license_source": "https://raw.githubusercontent.com/bytecodealliance/wasmtime/v43.0.0/LICENSE"
+  },
+  "wasmtime-internal-jit-icache-coherence-43.0.0": {
+    "source": "https://static.crates.io/crates/wasmtime-internal-jit-icache-coherence/wasmtime-internal-jit-icache-coherence-43.0.0.crate",
+    "crate_sha256": "9b3112806515fac8495883885eb8dbdde849988ae91fe6beb544c0d7c0f4c9aa",
+    "license_files": [
+      "LICENSE"
+    ],
+    "wasmtime_license_source": "https://raw.githubusercontent.com/bytecodealliance/wasmtime/v43.0.0/LICENSE"
+  },
+  "region-3.0.2": {
+    "source": "https://static.crates.io/crates/region/region-3.0.2.crate",
+    "crate_sha256": "e6b6ebd13bc009aef9cd476c1310d49ac354d36e240cf1bd753290f3dc7199a7",
+    "license_files": [
+      "LICENSE"
+    ],
+    "wasmtime_license_source": "https://raw.githubusercontent.com/bytecodealliance/wasmtime/v43.0.0/LICENSE"
+  },
+  "mach2-0.4.3": {
+    "source": "https://static.crates.io/crates/mach2/mach2-0.4.3.crate",
+    "crate_sha256": "d640282b302c0bb0a2a8e0233ead9035e3bed871f0b7e81fe4a1ec829765db44",
+    "license_files": [
+      "LICENSE-APACHE",
+      "LICENSE-BSD",
+      "LICENSE-MIT"
+    ],
+    "wasmtime_license_source": null
+  }
+}

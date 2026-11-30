@@ -1,0 +1,27 @@
+.ba-ocr-feature{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.ba-ocr-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ba-ocr-toolbar{position:sticky;top:0;z-index:2;flex-shrink:0;margin:-14px -14px 0;padding:12px 14px;background:#f8f9f6;border-bottom:1px solid #dce4dd}
+.ba-ocr-toolbar button{flex:1;white-space:nowrap;min-width:0}
+.ba-ocr-input-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;flex-shrink:0}
+.ba-ocr-input-row>button{white-space:nowrap}
+.ba-ocr-drop{min-width:0;border:1px dashed #93b5a8;border-radius:10px;padding:10px 12px;text-align:center;background:linear-gradient(140deg,#e9f2e9,#fbfaf2);cursor:pointer;outline:none}
+.ba-ocr-drop:focus-visible,.ba-ocr-drop[data-drag=true]{outline:2px solid #218a7b;outline-offset:3px}
+.ba-ocr-drop strong{font-size:13px;font-weight:500}
+.ba-ocr-drop[data-image=true]{padding:6px;background:#fff}
+.ba-ocr-drop[data-image=true]>strong{display:none}
+.ba-ocr-image{display:block;width:100%;max-height:120px;object-fit:contain;border-radius:5px;pointer-events:none;user-select:none}
+.ba-ocr-result,.ba-ocr-formats{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ba-ocr-format{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #d5e2d9;border-radius:10px;background:#f2f6f0;min-width:0}
+.ba-ocr-format-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ba-ocr-format-head label{font-size:14px;font-weight:650}
+.ba-ocr-format .ba-ocr-actions button{font-size:12px;padding:4px 7px}
+.ba-ocr-feature textarea{width:100%;min-height:76px;resize:vertical;padding:8px 10px;border:1px solid #c8d9cf;border-radius:8px;background:#fff;color:#203d33;font-family:Consolas,monospace;font-size:14px;line-height:1.5}
+.ba-ocr-preview{padding:10px;overflow-x:auto;border:1px solid #dbe5df;background:#fff;border-radius:8px;color:#1e3630}
+.ba-ocr-result .ba-ocr-preview mjx-container{max-width:none}
+.ba-ocr-preview img{display:block;max-width:none;height:auto;margin:0 auto}
+.ba-ocr-status{font-size:12px;line-height:1.5;overflow-wrap:anywhere;color:#5b716b}
+.ba-ocr-model{font-size:12px;color:#667d74}
+.ba-ocr-status:empty,.ba-ocr-model:empty,.ba-ocr-preview:empty{display:none}
+.ba-ocr-selecting,.ba-ocr-selecting *{cursor:crosshair!important;user-select:none!important;-webkit-user-select:none!important}
+.ba-ocr-capture-box{position:fixed;z-index:2147483500;pointer-events:none;box-sizing:border-box;border:2px solid #168b78;background:#168b7810;box-shadow:0 0 0 99999px #102c342b}
+.ba-ocr-capture-box>span{position:absolute;left:0;white-space:nowrap;font:12px/24px "Segoe UI","Microsoft YaHei",sans-serif;color:#fff;background:#176b61;padding:0 8px;border-radius:5px;box-shadow:0 2px 8px #0002}

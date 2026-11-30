@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>成就陈列室 · 阅读助手</title><link rel="stylesheet" href="/_assist/assets/achievements/gallery.css"><link rel="stylesheet" href="/_assist/assets/achievements/welcome.css"><link rel="stylesheet" href="/_assist/assets/ui-fonts.css"><link rel="stylesheet" href="/_assist/assets/settings/site-navigation.css"></head>
+<body class="ba-achievement-page" data-ba-welcome-settings-only>
+<div class="sky" aria-hidden="true"></div>
+<header class="topbar"><a class="brand" href="/"><span>✦</span> READING COMPANION</a><nav class="ba-site-nav" aria-label="页面导航"><a class="ba-site-link" href="/">返回书库</a><a class="ba-site-link" href="/achievements" aria-current="page">成就 <span class="ba-user-level" data-ba-user-level>Lv.—</span></a><a class="ba-site-link" href="/settings">设置</a><button id="sound" type="button" aria-pressed="true">音效开启 ♫</button></nav></header>
+<main>
+  <section class="hero"><div><p class="eyebrow">THE ARCHIVE OF YOUR CURIOSITY</p><h1>把求知，<br>铸成勋章<span>。</span></h1><p class="intro">每一次专注、思考与求解，都在这里留下刻度。<br>六条成长之路，等级没有终点。</p></div>
+    <div class="hero-seal" aria-hidden="true"><div class="orbit"></div><span class="seal-star">✧</span><span class="seal-caption">PER ASPERA<br><b>AD ASTRA</b></span><span class="seal-year">THE LEARNING COLLECTION</span></div>
+  </section>
+  <div class="stats" aria-label="累计学习概览"><div><span>用户等级</span><strong id="total-level">—</strong><small>所有成就等级之和</small></div><div><span>专注阅读</span><strong id="total-reading">—</strong><small>仅计算书页焦点时间</small></div><div><span>学习日</span><strong id="total-days">—</strong><small>累计天数 · 无需连续</small></div><div class="stats-note"><span>稀有度有顶，成长无上限。</span><p>颜色随等级渐变进阶。Lv.30 达到炫彩后，配色与装饰固定，等级继续增长。</p></div></div>
+  <section aria-labelledby="collection-title"><div class="section-title"><h2 id="collection-title">我的勋章</h2><span>PERSONAL COLLECTION / 06</span></div><ol id="rarity-scale" class="rarity-scale" aria-label="稀有度从低到高"></ol><p id="load-status" role="status">正在打开陈列室…</p><div id="collection" class="collection"></div></section>
+  <section class="archive" aria-labelledby="archive-title"><div class="section-title"><h2 id="archive-title">成长足迹</h2><button id="refresh" type="button">刷新记录 ↻</button></div><p class="archive-intro">最近的笔记、阅读单元与作答。成就一经获得便会保留，修改或删除原记录不会倒扣。</p><ol id="recent"></ol><p id="empty-recent" hidden>第一道刻痕，留给下一次好奇。</p><div id="days" class="activity-days" aria-label="最近的学习日"></div></section>
+  <footer><span>只与你自己的昨天比较。</span><span id="timezone"></span></footer>
+</main>
+<dialog id="showcase" aria-labelledby="show-title"><button id="show-close" type="button" aria-label="关闭勋章展示">×</button><div class="show-stage"><div class="show-rays" aria-hidden="true"></div><p class="eyebrow" id="show-caption"></p><div id="show-medal"></div><p id="show-material"></p><h2 id="show-title"></h2><p id="show-description"></p><div class="show-actions"><button id="show-earned" type="button">当前勋章</button><button id="show-next" type="button">预览下一阶 →</button></div><small>预览不计入已获得成就</small></div></dialog>
+<script src="/_assist/assets/achievements/medals.js"></script><script src="/_assist/assets/achievements/gallery.js"></script><script src="/_assist/assets/achievements/welcome.js"></script>
+</body></html>

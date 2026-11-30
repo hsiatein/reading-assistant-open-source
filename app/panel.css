@@ -29,3 +29,13 @@ body:has(#ba-panel) .nav-wide-wrapper .nav-chapters{min-width:36px;max-width:36p
 #ba-read-cache{font-size:12px;color:var(--ba-muted,#667085);line-height:1.6}
 .ba-read-browser-settings{grid-column:1/-1;display:grid;grid-template-columns:65px minmax(0,1fr);gap:10px;align-items:center}
 .ba-read-browser-settings[hidden]{display:none}
+
+.ba-code-language{display:flex;align-items:center;gap:10px;margin:8px 0 12px}.ba-code-language label{font-weight:600}.ba-code-language select{width:130px}.ba-code-language span{font-size:12px;color:#66756b}.ba-code-figures{display:grid;gap:12px;padding:12px;background:#f6f7f3;border-radius:8px}.ba-code-figures img{display:block;max-width:100%;height:auto;background:white}.ba-code-figures a{display:block}
+
+.ba-hardware-feature{display:flex;flex-direction:column;min-height:0;flex:1;padding:0!important}.ba-hardware-toolbar{display:flex;justify-content:space-between;padding:8px 16px;font-size:12px}.ba-hardware-toolbar a{color:#23685b}#ba-hardware-frame{width:100%;flex:1;min-height:500px;border:0;background:#f7f7f2}.ba-tabs{overflow-x:auto;flex-shrink:0}.ba-tabs button{white-space:nowrap}
+
+#ba-python-formulas{overflow:auto;border:1px solid #dce5db;border-radius:10px;background:#fff;padding:12px 18px;margin:12px 0}#ba-python-formulas p{margin:8px 0}
+
+/* The shared laboratory keeps both tools mounted while switching. */
+.ba-lab-feature{overflow:hidden}.ba-lab-toolbar{display:flex;flex:none;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #dfe6dc;background:#f0f4ed;color:#4e6b60;font-size:13px}.ba-lab-toolbar label{white-space:nowrap}.ba-lab-toolbar select{min-width:0;width:180px;max-width:65%;padding:7px 11px;border:1px solid #cad8cc;border-radius:8px;background:#fff;color:#255a4c}.ba-lab-feature #ba-hardware-frame{min-height:0}.ba-lab-feature .ba-hardware-feature{overflow:hidden}
+@media(max-width:600px){.ba-lab-toolbar{padding:10px 12px}.ba-lab-toolbar select{flex:1;max-width:none}}

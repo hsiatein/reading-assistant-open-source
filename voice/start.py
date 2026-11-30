@@ -23,7 +23,7 @@ if __name__=='__main__':
     env['PYTHONPATH']=os.pathsep.join(str(root/sub) for sub in ['.','GPT_SoVITS','GPT_SoVITS/BigVGAN','tools'])
     endpoint=f'http://127.0.0.1:{a.engine_port}';opener=urllib.request.build_opener(urllib.request.ProxyHandler({}));server=None
     with (runtime/'engine.log').open('w',encoding='utf-8') as log:
-        process=subprocess.Popen([a.python,'-s','-u',str(root/'api_v2.py'),'-c',str(config.resolve()),'-a','127.0.0.1','-p',str(a.engine_port)],cwd=root,env=env,stdout=log,stderr=log)
+        process=subprocess.Popen([a.python,'-s','-u',str(root/'api_v2.py'),'-c',str(config.resolve()),'-a','127.0.0.1','-p',str(a.engine_port)],cwd=root,env=env,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
         try:
             deadline=time.monotonic()+240
             while True:

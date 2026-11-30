@@ -1,0 +1,26 @@
+name: reading-local
+services:
+  reader:
+    image: nginx:1.28-alpine
+    user: "101:101"
+    ports:
+      - "127.0.0.1:${READER_LOCAL_PORT:-19540}:8080"
+    environment:
+      READER_UPSTREAM: ${READER_UPSTREAM:?Set the NAS assistant URL in reader-local.env}
+    volumes:
+      - ./reader-local/nginx.conf.template:/etc/reader.conf.template:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["envsubst '$$READER_UPSTREAM' < /etc/reader.conf.template > /tmp/reader.conf && exec nginx -c /tmp/reader.conf -g 'daemon off;'"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    mem_limit: 128m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/_local/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

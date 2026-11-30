@@ -1,0 +1,43 @@
+name: reading-ocr
+services:
+  ocr:
+    image: reading-formula-ocr:1.6
+    build:
+      context: ./ocr-container
+      args:
+        OCR_BASE_IMAGE: ${OCR_BASE_IMAGE:-reading-ocr-gpu:local}
+    init: true
+    environment:
+      OCR_ATTENTION: ${OCR_ATTENTION:-sdpa}
+      OCR_TORCH_THREADS: ${OCR_TORCH_THREADS:-1}
+      OCR_COMPILE_DECODE: ${OCR_COMPILE_DECODE:-1}
+      OCR_FAST_DECODE: ${OCR_FAST_DECODE:-auto}
+      OCR_EXACT_PREPROCESS: ${OCR_EXACT_PREPROCESS:-1}
+      OCR_FAST_PREFILL: ${OCR_FAST_PREFILL:-1}
+    ports:
+      - "${OCR_BIND:-127.0.0.1}:${OCR_PORT:-19892}:8080"
+    devices:
+      - /dev/dxg:/dev/dxg
+    volumes:
+      - type: bind
+        source: /usr/lib/wsl/lib
+        target: /usr/lib/wsl/lib
+        read_only: true
+      - type: bind
+        source: ${OCR_MODEL_DIR:?Set OCR_MODEL_DIR to the downloaded PaddleOCR-VL-1.6 folder}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+      - ocr-state:/state
+    read_only: true
+    tmpfs: ['/tmp:size=1g,mode=1777']
+    shm_size: 1g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 8g
+    cpus: 6
+    pids_limit: 256
+    restart: unless-stopped
+volumes:
+  ocr-state:

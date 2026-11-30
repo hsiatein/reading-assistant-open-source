@@ -1,0 +1,23 @@
+/* Shared availability for the code laboratory and inline exercises. */
+(()=>{'use strict';
+const remote=['python','julia','rust','wolfram','verilator','modelica','renode','circuitjs'];
+const supported=()=>typeof Worker==='function'&&typeof MessageChannel==='function'&&typeof Blob==='function';
+const browser=()=>({ready:supported(),runtime:'browser',detail:supported()?'浏览器本地运行':'此浏览器不支持独立线程'});
+let state=Object.fromEntries([...remote,'pyodide','c','cpp','rustwasm'].map(l=>[l,{ready:false,detail:'正在检测执行环境'}])),pending=null,last=0,loading=null,pythonLoading=null,typescriptLoading=null,clangLoading=null,rustBrowserLoading=null;
+state.javascript=browser();state.typescript=browser();
+function emit(){document.dispatchEvent(new CustomEvent('book-assistant:code-capabilities',{detail:state}));}
+async function refresh(){
+  if(pending)return pending;if(Date.now()-last<12000)return state;
+  pending=(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+    try{const r=await fetch('/_assist/code/capabilities',{signal:controller.signal});if(!r.ok)throw new Error();const data=await r.json();for(const l of [...remote,'pyodide','c','cpp','rustwasm']){const value=data.languages?.[l];state[l]={ready:value?.ready===true&&(!['pyodide','c','cpp','rustwasm'].includes(l)||supported()&&typeof WebAssembly==='object'),detail:typeof value?.detail==='string'?value.detail:'执行环境未连接'};}}
+    catch{for(const l of remote)state[l]={ready:false,detail:'计算服务未连接'};state.pyodide={ready:false,detail:'无法确认浏览器 Python 资源'};for(const l of ['c','cpp','rustwasm'])state[l]={ready:false,detail:'无法确认浏览器编译器资源'};}
+    finally{clearTimeout(timer);state.javascript=browser();state.typescript=browser();last=Date.now();pending=null;emit();}return state;
+  })();return pending;
+}
+function apply(select,labels){for(const option of select.options){const info=state[option.value];if(!info)continue;option.disabled=!info.ready;option.title=info.detail;option.textContent=(labels[option.value]||option.value)+(info.ready?'':' · '+info.detail);}}
+async function engine(language='javascript'){if(language==='rustwasm'){if(window.BookRustBrowserEngine)return window.BookRustBrowserEngine;if(!rustBrowserLoading)rustBrowserLoading=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/_assist/assets/rust-browser-engine.js?v=20260917-1';s.onload=()=>resolve(window.BookRustBrowserEngine);s.onerror=()=>{rustBrowserLoading=null;s.remove();reject(new Error('Rust 浏览器组件加载失败，请重试。'));};document.head.append(s);});return rustBrowserLoading;}if(['c','cpp'].includes(language)){if(!window.BookClangEngine){if(!clangLoading)clangLoading=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/_assist/assets/clang-engine.js?v=20260917-1';s.onload=()=>resolve(window.BookClangEngine);s.onerror=()=>{clangLoading=null;s.remove();reject(new Error('Clang 组件加载失败，请重试。'));};document.head.append(s);});await clangLoading;}return {...window.BookClangEngine,create:options=>window.BookClangEngine.create({...options,language})};}if(language==='typescript'){await engine('javascript');if(window.BookTypeScriptEngine)return window.BookTypeScriptEngine;if(!typescriptLoading)typescriptLoading=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/_assist/assets/typescript-engine.js?v=20260917-1';s.onload=()=>resolve(window.BookTypeScriptEngine);s.onerror=()=>{typescriptLoading=null;s.remove();reject(new Error('TypeScript 组件加载失败，请刷新重试。'));};document.head.append(s);});return typescriptLoading;}if(language==='pyodide'){if(window.BookPyodideEngine)return window.BookPyodideEngine;if(!pythonLoading)pythonLoading=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/_assist/assets/pyodide-engine.js?v=20260917-1';s.onload=()=>resolve(window.BookPyodideEngine);s.onerror=()=>{pythonLoading=null;s.remove();reject(new Error('浏览器 Python 组件加载失败，请刷新重试。'));};document.head.append(s);});return pythonLoading;}if(window.BookBrowserEngine)return window.BookBrowserEngine;if(!loading)loading=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/_assist/assets/browser-engine.js?v=20260917';s.onload=()=>resolve(window.BookBrowserEngine);s.onerror=()=>{loading=null;s.remove();reject(new Error('浏览器运行组件加载失败，请刷新重试。'));};document.head.append(s);});return loading;}
+window.BookCodeCapabilities={refresh,apply,engine,ready:l=>state[l]?.ready===true,info:l=>state[l],fallback:()=>state.javascript.ready?'javascript':null};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&last)refresh();});
+window.addEventListener('online',()=>{last=0;refresh();});
+setInterval(()=>{if(!document.hidden&&last)refresh();},15000);
+})();

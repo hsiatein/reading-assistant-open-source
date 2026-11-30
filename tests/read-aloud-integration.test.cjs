@@ -124,13 +124,28 @@ test('selected text offers narration, copy and an encoded search without sending
     f.selection('first',3,7);assert.equal(f.context().defaultPrevented,true);
     assert.equal(f.$('read-menu').hidden,false);assert.equal(f.$('read-copy').hidden,false);assert.equal(f.$('read-search').hidden,false);
     assert.equal(new URL(f.$('read-search').href).searchParams.get('q'),'入货币，');
+    assert.equal(new URL(f.$('read-search').href).hostname,'www.google.com');
     assert.equal(f.$('read-search').target,'_blank');assert.match(f.$('read-search').rel,/noreferrer/);
     assert.equal(f.fetched.length,0);assert.equal(f.spoken.length,0);
     f.w.getSelection().removeAllRanges();f.$('read-copy').click();await settle();
     assert.deepEqual(f.copied,['入货币，']);assert.equal(f.$('read-menu-status').textContent,'已复制');
+    assert.equal(f.$('read-menu').hidden,true);
     f.$('read-here').click();assert.match(f.spoken[0].text,/^今天投入/);
   }finally{f.close();}
 });
+test('search engine preference changes encoded destinations and updates an open menu without requests',()=>{
+  for(const [engine,host,param]of [['bing','www.bing.com','q'],['baidu','www.baidu.com','wd'],['duckduckgo','duckduckgo.com','q'],['__proto__','www.google.com','q']]){
+    const key='book-assistant:reading:settings:v1',f=fixture({stored:{[key]:JSON.stringify({search_engine:engine})}});try{
+      f.selection('first',3,7);f.context();let url=new URL(f.$('read-search').href);
+      assert.equal(url.hostname,host);assert.equal(url.searchParams.get(param),'入货币，');
+      f.w.document.dispatchEvent(new f.w.CustomEvent('book-assistant:reading-settings',{detail:{search_engine:'google'}}));
+      assert.equal(new URL(f.$('read-search').href).hostname,'www.google.com');assert.match(f.$('read-search').textContent,/Google/);
+      f.w.localStorage.setItem(key,JSON.stringify({search_engine:'baidu'}));f.w.dispatchEvent(new f.w.StorageEvent('storage',{key}));
+      assert.equal(new URL(f.$('read-search').href).searchParams.get('wd'),'入货币，');assert.match(f.$('read-search').textContent,/百度/);assert.equal(f.fetched.length,0);
+    }finally{f.close();}
+  }
+});
+
 test('selected formula is copied and searched as complete TeX, while narration still uses a placeholder', async () => {
   const f=fixture();try{
     const n=f.w.document.querySelector('.ba-math-source').firstChild,r=f.w.document.createRange();r.setStart(n,2);r.setEnd(n,5);f.w.getSelection().addRange(r);
@@ -147,6 +162,7 @@ test('copy works on HTTP and after clipboard denial without truncating long sele
       const text='选区 & # + <script>不执行</script> '.repeat(1000);f.w.document.getElementById('first').textContent=text;
       f.selection('first',0,text.length);f.context();f.$('read-copy').click();await settle();
       assert.equal(f.copied[0],text.trim());assert.ok(f.copied[0].length>20000);
+      assert.equal(f.$('read-menu').hidden,true);
       assert.equal(f.w.getSelection().toString(),text);assert.equal(f.w.document.querySelectorAll('textarea[aria-hidden]').length,0);
       assert.equal(new URL(f.$('read-search').href).searchParams.get('q'),text.trim());
       assert.equal(f.$('read-menu-preview').querySelector('script'),null);
@@ -158,6 +174,7 @@ test('copy and search remain available without speech support; copy failure keep
     f.selection('first',0,4);assert.equal(f.context().defaultPrevented,true);
     assert.equal(f.$('read-here').disabled,true);assert.equal(f.$('read-copy').disabled,false);assert.equal(f.$('read-search').hidden,false);
     f.$('read-copy').click();await settle();assert.match(f.$('read-menu-status').textContent,/Ctrl/);assert.equal(f.copied.length,0);
+    assert.equal(f.$('read-menu').hidden,false);
   }finally{f.close();}
 });
 test('unselected right-click and Shift-right-click retain existing narration and native menu behavior', () => {
@@ -174,7 +191,7 @@ test('menu keyboard navigation stays in the menu and Escape closes it', () => {
   const f=fixture();try{
     f.selection('first',0,4);f.context();let bookKeys=0;f.w.document.addEventListener('keydown',()=>bookKeys++);
     f.$('read-here').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));assert.equal(f.w.document.activeElement,f.$('read-copy'));
-    f.$('read-copy').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert.equal(f.w.document.activeElement,f.$('read-search'));
-    f.$('read-search').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert.equal(f.$('read-menu').hidden,true);assert.equal(bookKeys,0);
+    f.$('read-copy').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert.equal(f.w.document.activeElement,f.$('read-ocr'));
+    f.$('read-ocr').dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert.equal(f.$('read-menu').hidden,true);assert.equal(bookKeys,0);
   }finally{f.close();}
 });

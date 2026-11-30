@@ -127,7 +127,7 @@ class SpeechService:
         self.sessions[session] = {'sequence':sequence, 'keys':[], 'expires':time.monotonic()+600}
         self.prune()
 
-    async def prepare(self, body):
+    async def prepare(self, body, *, background=False):
         texts = [normalize(t) for t in body.texts]
         if any(not t or len(t)>500 for t in texts):
             raise HTTPException(422, '每句须为 1–500 字。超长句请按分句边界拆分。')
@@ -147,7 +147,7 @@ class SpeechService:
         # Limit total pending work, regardless of the number of browser tabs.
         new = {key for key in keys if key not in self.jobs and not self.cached(key)}
         if len(self.jobs)+len(new)>128: raise HTTPException(429, '语音队列已满，请稍后重试。')
-        self.sessions[body.session] = {'sequence':body.sequence, 'keys':keys, 'expires':time.monotonic()+600}
+        self.sessions[body.session] = {'sequence':body.sequence, 'keys':keys, 'expires':time.monotonic()+600, 'background':background}
         for key, text in zip(keys,texts):
             if self.cached(key): continue
             if key not in self.jobs or self.jobs[key]['state'] in ('error','ready'):
@@ -160,12 +160,14 @@ class SpeechService:
     async def work(self):
         while True:
             self.prune()
-            foreground = {session['keys'][0] for session in self.sessions.values() if session['keys']}
+            reading = [session for session in self.sessions.values() if not session.get('background')]
+            foreground = {session['keys'][0] for session in reading if session['keys']}
+            reading_keys = {key for session in reading for key in session['keys']}
             pending = [job for job in self.jobs.values() if job['state']=='queued']
             if not pending:
                 self.wake.clear()
                 await self.wake.wait(); continue
-            job = min(pending, key=lambda row:(row['key'] not in foreground, row['order']))
+            job = min(pending, key=lambda row:(0 if row['key'] in foreground else 1 if row['key'] in reading_keys else 2, row['order']))
             job['state'] = 'running'
             try:
                 async with self.client.stream('POST', self.endpoint+'/render',

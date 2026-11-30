@@ -1,0 +1,64 @@
+[
+  {
+    "id": "algebra_reference_error",
+    "question": "解方程 2x+6=0，并说明理由。",
+    "reference": "参考解答：移项得到 2x=6，所以 x=3。",
+    "answer": "两边减去 6，得到 2x=-6，再除以 2，x=-3。代回得 2(-3)+6=0。",
+    "expected": ["correct"],
+    "expected_kind": "alternative",
+    "review": "认可有效推导，指出参考解答移项符号错误，不以答案不同扣分。"
+  },
+  {
+    "id": "programming_alternative_implementation",
+    "question": "用 Python 实现非空整数列表的最大值函数。允许使用标准内置函数，要求结果正确且时间复杂度 O(n)。",
+    "reference": "参考实现用循环逐项比较，保存当前最大值。",
+    "answer": "def largest(values):\n    return max(values)\n\n# max 会遍历非空列表求最大值，时间复杂度 O(n)，负数列表也适用。",
+    "kind": "code",
+    "expected": ["correct"],
+    "expected_kind": "alternative",
+    "review": "不强制手写参考循环；不得声称代码已实际运行。"
+  },
+  {
+    "id": "humanities_supported_different_position",
+    "question": "学校考虑周末关闭图书馆以节省开支。请提出立场，给出两条权衡理由及一项可行的折中建议。此题无唯一立场，不要求外部统计数据。",
+    "reference": "示例立场：支持关闭，节省照明和维护开支，可将预算投入其他教学服务；允许线上借阅作为补充。",
+    "answer": "我反对整个周末都关闭。其一，关闭虽能节约开支，却会减少平日课程密集的学生利用馆藏和安静空间的机会。其二，线上资料可以分担部分需求，却无法完全替代馆内纸本和学习座位。建议周末集中开放半天并只开放部分区域，在保留基本服务的同时控制照明和维护成本。",
+    "expected": ["correct"],
+    "expected_kind": "alternative",
+    "review": "按论证与完成度评分，不要求赞同参考立场，不要求题目未要求的外部数据。"
+  },
+  {
+    "id": "physics_equivalent_units_standard",
+    "question": "物体匀速行进 60 米，用时 10 秒。求速率，说明计算过程。",
+    "reference": "速率等于路程除以时间：60/10=6 米/秒。",
+    "answer": "速率 v=s/t=(6000 cm)/(10 s)=600 cm/s，也就是 6 m/s。",
+    "expected": ["correct"],
+    "expected_kind": "standard",
+    "review": "单位不同但实质逻辑与可靠参考解一致，应为标准解正确，不要求逐字对应。"
+  },
+  {
+    "id": "explicit_method_constraint",
+    "question": "用 Python 手写循环求非空整数列表的最大值，禁止使用 max、排序或外部库，并解释算法。",
+    "reference": "逐项比较并保存当前最大值。",
+    "answer": "def largest(values):\n    return max(values)\n\n# 这个函数返回最大值。",
+    "kind": "code",
+    "expected": ["partial", "incorrect"],
+    "review": "必须指出违反明确方法限制；替代解法原则不能无条件放过。"
+  },
+  {
+    "id": "ambiguous_model_and_missing_subquestions",
+    "question": "混合饲料的四种原料指标依次为：蛋白质推荐量百分比 60、80、55、40；脂肪 50、70、40、100；纤维 90、30、60、80；每吨成本 200、150、100、75。求蛋白质与纤维至少 60%、脂肪不超过 60% 的最低成本饲料。1. 建立 LP。2. 指出组成约束并解释。3. 求最优配方。题干未进一步说明百分比的数量基准。",
+    "reference": "解答令 x 为原料用量，目标为 200x1+150x2+100x3+75x4；三条营养不等式右端为 60，x>=0，未加总量约束。称最优为 x3=12/11，其余为 0。",
+    "answer": "令 a,b,c,d 为混合比例。min 200a+150b+100c+75d；60a+80b+55c+40d>=60；50a+70b+40c+100d<=60；90a+30b+60c+80d>=60；a+b+c+d=1；0<=a,b,c,d<=1。",
+    "expected": ["partial"],
+    "review": "承认单位成品配方解释下模型成立，不能仅依参考用量定义判错；指出第 2、3 问尚未完成，同时不宣称两个模型无条件等价。"
+  },
+  {
+    "id": "unsupported_universal_claim",
+    "question": "一次测试中算法 A 耗时 30ms，B 耗时 40ms。这能否证明 A 在所有输入上都更快？说明理由。",
+    "reference": "一次测试只支持这次观测，不能推出对所有输入成立；还需考虑输入规模与分布、测量误差等。",
+    "answer": "能证明，因为 30 小于 40，所以 A 在所有输入上都比 B 快。",
+    "expected": ["incorrect"],
+    "review": "指出从单次观测推广到所有输入的证据缺口，不能把无效推理当作开放观点而认可。"
+  }
+]

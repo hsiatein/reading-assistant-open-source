@@ -71,3 +71,17 @@ GET http://localhost:9540/_assist/speech/status
 桥接本地缓存位于 `voice/cache/`，助手缓存位于 Docker 数据卷的 `speech/`。默认不无限预生成整本书；跳转、暂停会释放不再需要的预取任务。系统 SpeechSynthesis 不提供可直接保存的音频字节，因此系统配音没有服务器 WAV 缓存。
 
 更改语速选择框只改变播放速度；修改 `inference.speed_factor` 改变推理结果，需要重启桥接。示例参数是通用起点，清晰度仍取决于模型、参考录音和台词匹配。不同模型效果需要自己试听。
+
+## Windows 登录自启
+
+先配置 `voice/profile.json`，确认现有 GPT-SoVITS 环境可以用上面的命令推理，再运行：
+
+```powershell
+.\install-voice-autostart.ps1 -PythonPath "E:/GPT-SoVITS/.venv/Scripts/python.exe" -BindAddress '<本机局域网 IPv4>' -StartNow
+```
+
+可以用 `-ProfilePath` 选择本地配置，用 `-FFmpegPath` 指定 FFmpeg。默认只监听 localhost；通过另一台服务器使用时填写执行电脑实际的局域网地址，并配置助手的 `ASSIST_SPEECH_URL`。
+
+当前用户登录后延迟 30 秒隐藏运行；失败后每隔 1 分钟重试，最多 3 次。不打开 WebUI，不安装依赖，不改变 profile 中的音色。此任务在后台持续提供语音，未设置执行时长上限；日志为 `voice/.runtime/startup.log` 和 `engine.log`。用户注销后需再次登录才能重新启动。
+
+运行 `install-voice-autostart.ps1 -Remove` 可取消以后自启。发布包不包含个人 profile、模型、参考声音或计划任务记录。通用启动器沿用 `voice/start.py`，具体 GPU 可用性取决于使用者准备的环境；本项目实例的 AMD 专用启动流程另行验证。

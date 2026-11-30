@@ -1,0 +1,12 @@
+FROM python:3.13-slim-trixie
+ENV PYTHONUNBUFFERED=1 PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libnuma1 libdrm2 libelf1 libglib2.0-0 libgl1 ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fL --retry 3 https://github.com/ROCm/librocdxg/releases/download/v1.2.2/rocdxg-roct_1.2.2_amd64.deb -o /tmp/rocdxg.deb \
+    && echo '28ded1254811192ebace1f76c0227580184af7b27ab2475fb9728295a702d541  /tmp/rocdxg.deb' | sha256sum -c - \
+    && dpkg -i /tmp/rocdxg.deb && rm /tmp/rocdxg.deb
+RUN python -m pip install --no-cache-dir --index-url https://stable.repo.amd.com/rocm/whl-next/ \
+    'torch[device-gfx1100]==2.13.0+rocm10.0.0' \
+    'torchvision[device-gfx1100]==0.28.0+rocm10.0.0'
+ENV LD_LIBRARY_PATH=/opt/rocm/lib:/usr/lib/wsl/lib HSA_ENABLE_DXG_DETECTION=1 MIOPEN_FIND_MODE=FAST

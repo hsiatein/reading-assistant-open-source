@@ -142,6 +142,7 @@
     const prefs = storageGet(prefsKey) || {};
     const saved = storageGet(key);
     let blocks = [], index = 0, offset = 0, generation = 0, phase = "idle";
+    let externalBlocks = null, bookPosition = null;
     let activeUtterance = null, timer = null, marked = null, selectionPoint = null;
     let voice = null, voices = [];
     const audio = document.createElement('audio'); audio.preload = 'auto';
@@ -162,6 +163,8 @@
     const rate = $("rate"), voiceSelect = $("voice");
     const follow = $("follow"), online = $("online");
     const engineSelect = $('engine'), sentenceSelect = $('sentences'), cacheStatus = $('cache');
+    const returnToBook=document.createElement('button');returnToBook.type='button';returnToBook.textContent='切回书页正文';returnToBook.hidden=true;
+    returnToBook.onclick=()=>{useBook();reveal();};panel.prepend(returnToBook);
     engineSelect.value = engine;
     $('sentence-previous').onclick = () => moveSentence(-1);
     $('sentence-next').onclick = () => moveSentence(1);
@@ -174,7 +177,7 @@
     $("stop").onclick = stop;
     $("previous").onclick = () => move(-1); $("next").onclick = () => move(1);
     $("beginning").onclick = () => startAt({index: 0, offset: 0});
-    fromSelection.onclick = () => { if (selectionPoint) startAt(selectionPoint); };
+    fromSelection.onclick = () => { const point=selectionPoint;if(point){useBook();startAt(point);} };
     fromSelection.addEventListener("pointerdown", e => e.preventDefault());
     status.textContent = '选定起点，或点击开始朗读。';
     function updateEngine() {
@@ -189,10 +192,11 @@
     function reveal() { document.dispatchEvent(new CustomEvent("book-assistant:open", {detail: {feature: "read"}})); }
     function savePrefs() { storageSet(prefsKey, { engine, rate: +rate.value, voice: voice?.voiceURI, online: online.checked, follow: follow.checked }); }
     function save() {
+      if(externalBlocks)return;
       if (blocks[index]) storageSet(key, { index, offset, signature: blocks[index].text.slice(0, 90) });
     }
     function refresh() {
-      blocks = collectBlocks(main);
+      blocks = externalBlocks || collectBlocks(main);
       index = Math.min(index, Math.max(0, blocks.length - 1));
     }
     function clearAudio() {
@@ -250,7 +254,7 @@
         option.value = r.start; sentenceSelect.append(option);
       }
       sentenceSelect.value = String(offset); highlightSentence(block);
-      if (scroll && follow.checked) {
+      if (scroll && follow.checked && !externalBlocks) {
         const r = marked.getBoundingClientRect();
         const bottom = innerHeight - 50;
         if (r.top < 85 || r.top > bottom - 45) marked.scrollIntoView({ block: "start", behavior: "instant" });
@@ -281,8 +285,8 @@
     function speak() {
       if (phase !== "playing") return;
       // Re-check visibility just before each paragraph, never read a subsequently closed answer.
-      while (blocks[index] && (offset >= blocks[index].text.length || !blocks[index].element.isConnected || !blocks[index].element.getClientRects().length || blocks[index].element.closest("details:not([open]),[hidden]"))) { index++; offset = 0; }
-      if (!blocks[index]) { clearAudio(); phase = "idle"; index = Math.max(0, blocks.length - 1); offset = blocks[index]?.text.length || 0; save(); clearMark(); update("本页已读完。翻页后可再次点击朗读。"); return; }
+      while (blocks[index] && (offset >= blocks[index].text.length || !externalBlocks && (!blocks[index].element.isConnected || !blocks[index].element.getClientRects().length || blocks[index].element.closest("details:not([open]),[hidden]")))) { index++; offset = 0; }
+      if (!blocks[index]) { clearAudio(); phase = "idle"; index = Math.max(0, blocks.length - 1); offset = blocks[index]?.text.length || 0; save(); clearMark(); update("本页已读完。翻页后可再次点击朗读。"); window.BookCompanion?.trigger('read_end','本页正文朗读结束',session); return; }
       draw(); save();
       chunkStart = offset; endOffset = chunkEnd(blocks[index].text, offset);
       rawChunk = blocks[index].text.slice(offset, endOffset); spokenChunk = speechText(rawChunk);
@@ -302,7 +306,7 @@
       const texts = [];
       for (let i=index; i<blocks.length && texts.length<4; i++) {
         const block = blocks[i];
-        if (!block.element.isConnected || !block.element.getClientRects().length || block.element.closest('details:not([open]),[hidden]')) continue;
+        if (!externalBlocks && (!block.element.isConnected || !block.element.getClientRects().length || block.element.closest('details:not([open]),[hidden]'))) continue;
         for (const range of sentenceRanges(block.text)) {
           if (i===index && range.start<offset) continue;
           const text = speechText(block.text.slice(range.start,range.end));
@@ -393,7 +397,18 @@
       clearAudio(); phase = "paused"; save(); update("已暂停；继续时从当前句的开头重读。");
     }
     function stop() { clearAudio(); phase = "idle"; save(); clearMark(); update("已停止，阅读位置已记住。"); }
-    window.BookAssistantSpeech = {options() { chosenVoices(); return {voice, rate:+rate.value}; }};
+    function useBook(){
+      if(!externalBlocks)return;stop();externalBlocks=null;returnToBook.hidden=true;
+      index=bookPosition?.index||0;offset=bookPosition?.offset||0;bookPosition=null;refresh();draw(false);
+    }
+    window.BookAssistantSpeech = {options() { chosenVoices(); return {voice, rate:+rate.value}; },stop,useBook,
+      readText(text){
+        if(typeof text!=='string'||!text.trim()||text.length>20000)throw Error('朗读选区请控制在 1 至 20,000 字符。');
+        if(!externalBlocks)bookPosition={index,offset};clearAudio();clearMark();
+        externalBlocks=text.split(/\n\s*\n|\r?\n/).filter(s=>s.trim()).map(text=>({text,element:preview,pieces:[]}));
+        returnToBook.hidden=false;startAt({index:0,offset:0});return {started:true};
+      }
+    };
     document.addEventListener('book-assistant:speech-owner', e => {
       if (e.detail !== 'read' && phase === 'playing') pause();
     });
@@ -409,7 +424,7 @@
       refresh(); const i = Math.max(0, Math.min(index + delta, blocks.length - 1));
       startAt({ index: i, offset: 0 });
     }
-    function pointAt(x, y) {
+    function pointAt(x, y, sourceBlocks=blocks) {
       const caret = document.caretPositionFromPoint?.(x, y);
       let node = caret?.offsetNode, at = caret?.offset;
       if (!node) { const r = document.caretRangeFromPoint?.(x, y); node = r?.startContainer; at = r?.startOffset; }
@@ -418,7 +433,7 @@
       for (const candidate of [at, at - 1]) {
         if (candidate < 0 || candidate >= node.length || !node.nodeValue[candidate].trim()) continue;
         const r = document.createRange(); r.setStart(node, candidate); r.setEnd(node, candidate + 1);
-        if ([...r.getClientRects()].some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) { return locate(blocks, node, candidate); }
+        if ([...r.getClientRects()].some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) { return locate(sourceBlocks, node, candidate); }
       }
       return null;
     }
@@ -427,20 +442,21 @@
         if(context.target.closest('.ba-discussion'))return null;
         if (!supported()) return null;
         refresh();
+        const sourceBlocks=externalBlocks?collectBlocks(main):blocks;
         const special = context.target.closest(MATH+',pre,table,figure,img,svg');
-        const point = context.range ? locateSelection(blocks,context.range.startContainer,context.range.startOffset)
-          : special ? locateSelection(blocks,special,0) : pointAt(context.x,context.y);
-        return point ? {...point,preview:blocks[point.index].text.slice(point.offset,chunkEnd(blocks[point.index].text,point.offset)).trim()} : null;
+        const point = context.range ? locateSelection(sourceBlocks,context.range.startContainer,context.range.startOffset)
+          : special ? locateSelection(sourceBlocks,special,0) : pointAt(context.x,context.y,sourceBlocks);
+        return point ? {...point,preview:sourceBlocks[point.index].text.slice(point.offset,chunkEnd(sourceBlocks[point.index].text,point.offset)).trim()} : null;
       },
-      run: startAt
+      run: point=>{useBook();startAt(point);}
     });
     document.addEventListener('keydown', e => { if (e.key==='Escape' && !e.defaultPrevented && phase==='playing') pause(); });
     document.addEventListener("selectionchange", () => {
       const s = getSelection(); if (!s?.rangeCount || s.isCollapsed) return;
       const r = s.getRangeAt(0); if (!main.contains(r.startContainer)) return;
-      refresh(); selectionPoint = locateSelection(blocks, r.startContainer, r.startOffset);
+      refresh(); const sourceBlocks=externalBlocks?collectBlocks(main):blocks;selectionPoint = locateSelection(sourceBlocks, r.startContainer, r.startOffset);
       fromSelection.disabled = !supported() || !selectionPoint;
-      $("selection-preview").textContent = selectionPoint ? blocks[selectionPoint.index].text.slice(selectionPoint.offset, selectionPoint.offset + 110).trim() : "请选中可朗读的正文。";
+      $("selection-preview").textContent = selectionPoint ? sourceBlocks[selectionPoint.index].text.slice(selectionPoint.offset, selectionPoint.offset + 110).trim() : "请选中可朗读的正文。";
     });
     window.addEventListener("pagehide", () => { save(); clearAudio(); });
     window.addEventListener("beforeprint", stop);

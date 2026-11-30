@@ -1,4 +1,4 @@
-import asyncio,json,os,time,uuid
+import asyncio,hashlib,json,os,time,uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -9,18 +9,37 @@ from fastapi.responses import HTMLResponse,JSONResponse,Response,StreamingRespon
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,ConfigDict,Field
 from .codex import Codex,CodexError,thread_options
+from .ai_providers import AIProviders,install_ai_providers,input_parts,generation_timeout
 from .content import chapter_context,compose_page,library_page,normalize_image,safe_path
 from .store import Store
 from .render import markdown,render_answer
 from .python_api import PythonRunner
+from .code_capabilities import install_code_capabilities
+from .hardware import install_hardware
+from .reading import Reading,install_reading
+from .reading_library import Library,install_library
+from .achievements import Achievements,install_achievements
+from .wolfram import Wolfram,install_wolfram,TOOLS as WOLFRAM_TOOLS,INSTRUCTIONS as WOLFRAM_INSTRUCTIONS
 from .comments import install_comments
 from .discussions import install_discussions
 from .artifacts import install_artifacts
 from .book_context import BookContext
 from .discussion_tools import DiscussionTools,TOOLS,TOOLS_VERSION,WRITE_TOOLS,LABELS
+from .discussion_tools import MODELS as CONTEXT_MODELS,result as context_tool_result
 from .external_books import external,PAGE_POLICY,ASSET_POLICY
 from .speech import SpeechService,install_speech
+from .companion import Companion,install_companion
 from .lectures import Lectures,install_lectures,TEACHING_INSTRUCTIONS
+from .notebooks import Notebooks,install_notebooks,GRADE_INSTRUCTIONS,GRADE_TOOLS,grade_book_context
+from .typst import install_typst
+from .formula_ocr import FormulaOCR,install_formula_ocr
+from .voice_input import VoiceInput,install_voice_input
+from .math_board import install_math_board
+from .ui_fonts import install_ui_fonts
+from .settings_page import install_settings_page
+from .reader_profile import ReaderProfile,install_reader_profile
+from .backups import Backups,install_backups
+from .editor_client import install_editor_client
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path(os.getenv('ASSIST_DATA','./.state')).resolve();DATA.mkdir(parents=True,exist_ok=True)
@@ -29,13 +48,23 @@ DATA=Path(os.getenv('ASSIST_DATA','./.state')).resolve();DATA.mkdir(parents=True
 READER_OWNER='reader'
 registry=Path(os.getenv('BOOK_REGISTRY',str(ROOT.parent/'books.json')))
 BOOKS={b['id']:b for b in json.loads(registry.read_text(encoding='utf-8'))} if registry.exists() else {}
-store=Store(DATA/'reader.sqlite3');codex=Codex();http=None
-css='\n'.join((ROOT/name).read_text(encoding='utf-8') for name in ['panel.css','comments.css','discussions.css','artifacts.css','lesson-player.css','external-books.css','lecture.css'])
-script='\n'.join((ROOT/name).read_text(encoding='utf-8') for name in ['math-selection.js','panel.js','context-menu.js','read-aloud.js','python-panel.js','artifacts.js','post-history.js','discussion-drag.js','discussions.js','lesson-player.js','external-search.js','lecture-player.js','lecture.js'])
+store=Store(DATA/'reader.sqlite3');codex=AIProviders(DATA,store.db,Codex());http=None
+backups=Backups(DATA,registry)
+reader_profile=ReaderProfile(store,READER_OWNER)
+css='\n'.join((ROOT/name).read_text(encoding='utf-8') for name in ['panel.css','reading.css','comments.css','discussions.css','artifacts.css','lesson-player.css','external-books.css','lecture.css','notebooks.css','achievement-tracker.css','achievement-notifications.css','achievement-welcome.css','site-navigation.css','formula-ocr.css','voice-chat.css'])
+script='\n'.join((ROOT/name).read_text(encoding='utf-8') for name in ['math-selection.js','panel.js','reading.js','context-menu.js','read-aloud.js','code-capabilities.js','typst-paste.js','typst-editor.js','python-panel.js','hardware-panel.js','visual-delivery.js','artifacts.js','post-history.js','discussion-drag.js','discussion-text.js','discussions.js','lesson-player.js','external-search.js','lecture-player.js','lecture.js','notebooks.js','achievement-medals.js','achievement-welcome.js','achievement-notifications.js','achievement-tracker.js','source-length-tracker.js','companion.js','formula-ocr.js','voice-reply.js','voice-chat.js'])
 panel=(ROOT/'panel.html').read_text(encoding='utf-8')
+script+='\n'+(ROOT/'formula-capture.js').read_text(encoding='utf-8')
+css+='\n'+(ROOT/'math-board.css').read_text(encoding='utf-8')
+script=(ROOT/'math-board.js').read_text(encoding='utf-8')+'\n'+script
 jobs={};running={};cache={}
+wolfram=Wolfram(DATA)
 python_runner=PythonRunner()
+julia_runner=PythonRunner('JULIA_RUNNER_SOCKET','/julia-control/julia.sock','Julia',timeout=110)
+rust_runner=PythonRunner('RUST_RUNNER_SOCKET','/rust-control/rust.sock','Rust',timeout=110)
 speech=SpeechService(DATA/'speech',os.getenv('ASSIST_SPEECH_URL',''))
+formula_ocr=FormulaOCR(DATA)
+voice_input=VoiceInput()
 
 def protect_mutation(request):
     origin=request.headers.get('origin')
@@ -62,14 +91,30 @@ async def lifespan(app):
     await speech.start()
     try:await codex.start()
     except Exception:pass # Books remain readable; API health reports Codex availability.
+    extent_migration=asyncio.create_task(achievements.extent.migrate_legacy())
+    await backups.start()
     yield
+    extent_migration.cancel()
+    await asyncio.gather(extent_migration,return_exceptions=True)
+    await backups.close()
     for job in list(jobs.values()):
         if job.task:job.task.cancel()
-    await speech.close();await codex.close();await http.aclose();context_library.db.close();store.db.close()
+    await companion.close();await notebooks.close();await wolfram.close();await speech.close();await codex.close();await http.aclose();context_library.db.close();await formula_ocr.close();store.db.close()
 
 app=FastAPI(title='阅读助手',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
+install_settings_page(app)
+install_backups(app,backups,protect_mutation)
+install_ui_fonts(app,DATA)
+install_reader_profile(app,reader_profile,protect_mutation)
 install_comments(app,store,READER_OWNER,protect_mutation,book_record)
 install_speech(app,speech,protect_mutation)
+install_ai_providers(app,codex,protect_mutation)
+install_hardware(app,protect_mutation)
+install_wolfram(app,wolfram,protect_mutation)
+install_typst(app,store,READER_OWNER,protect_mutation)
+install_math_board(app,protect_mutation)
+install_formula_ocr(app,formula_ocr,protect_mutation)
+install_voice_input(app,voice_input,protect_mutation)
 app.mount('/_assist/lessons',StaticFiles(directory=ROOT/'static'/'lessons',check_dir=False),name='lessons')
 
 @app.middleware('http')
@@ -96,7 +141,9 @@ async def headers_and_limits(request,call_next):
 async def health():return {'status':'ok','books':len(BOOKS),'codex_process':bool(codex.process and codex.process.returncode is None)}
 
 @app.get('/',response_class=HTMLResponse)
-async def library():return library_page(BOOKS.values())
+async def library():
+    shelf.warm()
+    return HTMLResponse(library_page(BOOKS.values(),reading.history(),shelf.preferences()),headers={'Cache-Control':'no-store'})
 
 @app.get('/b/{slug}/')
 @app.get('/b/{slug}/{path:path}')
@@ -111,8 +158,8 @@ async def book_page(slug:str,request:Request,path:str='index.html'):
     mime=upstream.headers.get('content-type','application/octet-stream')
     if upstream.status_code==200 and 'text/html' in mime:
         text=upstream.content.decode('utf-8')
-        math_source=os.getenv('ASSIST_MATHJAX_URL','')
-        page=compose_page(text,book,safe_path(path),css,script,panel,math_source,speech_configured=bool(speech.endpoint))
+        math_source='/b/paper-translations-zh/mathjax/tex-chtml.js' if 'paper-translations-zh' in BOOKS else ''
+        page=compose_page(text,book,safe_path(path),css,script,panel,math_source)
         extra={'Content-Security-Policy':PAGE_POLICY} if external(book) else {}
         return HTMLResponse(page,headers={'Cache-Control':'no-cache','X-Book-Assistant':'server-composed-v1',**extra})
     headers={k:v for k,v in upstream.headers.items() if k in ['content-disposition','etag','last-modified','cache-control']}
@@ -121,11 +168,8 @@ async def book_page(slug:str,request:Request,path:str='index.html'):
 
 @app.get('/_assist/status')
 async def status(request:Request):
-    try:
-        account=await codex.call('account/read',{})
-        connected=bool(account.get('account'))
-        return {'ready':connected,'model':os.getenv('ASSIST_MODEL') or 'Codex 默认模型','image_support':True}
-    except Exception:return JSONResponse({'ready':False,'detail':'Codex 连接暂时不可用。'},503)
+    data=await codex.status()
+    return JSONResponse(data,status_code=200 if data['ready'] else 503)
 
 @app.get('/_assist/book-search')
 async def book_search(book:str,chapter:str='index.html',q:str=Query(min_length=1,max_length=200),cursor:int=Query(default=0,ge=0,le=100000)):
@@ -140,6 +184,34 @@ async def python_status(request:Request):
 @app.get('/_assist/assets/python-editor.js')
 async def python_editor_asset():
     return FileResponse(ROOT/'vendor/python-editor.js',media_type='text/javascript')
+
+install_code_capabilities(app)
+from .browser_python import install_browser_python
+install_browser_python(app)
+from .browser_typescript import install_browser_typescript
+install_browser_typescript(app)
+from .browser_clang import install_browser_clang
+install_browser_clang(app)
+from .browser_rust import install_browser_rust
+install_browser_rust(app)
+
+@app.get('/_assist/assets/browser-engine.js')
+async def browser_engine_asset():
+    return FileResponse(ROOT/'vendor/browser-engine.js',media_type='text/javascript')
+
+@app.get('/_assist/assets/browser-frame.html')
+async def browser_frame_asset():
+    return FileResponse(ROOT/'browser-frame.html',media_type='text/html',headers={
+        'Content-Security-Policy':"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'",
+        'X-Content-Type-Options':'nosniff'})
+
+@app.get('/_assist/julia/status')
+async def julia_status():
+    return await julia_runner.request('GET','/healthz')
+
+@app.get('/_assist/rust/status')
+async def rust_status():
+    return await rust_runner.request('GET','/healthz')
 
 class PythonAnalysis(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -180,6 +252,56 @@ async def python_command(key:str,body:PythonCommand,request:Request):
     protect_mutation(request)
     return await python_runner.request('POST','/sessions/'+python_runner.session_key(key)+'/command',body.model_dump(exclude_none=True))
 
+@app.post('/_assist/julia/analysis')
+async def julia_analysis(body:PythonAnalysis,request:Request):
+    protect_mutation(request)
+    return await julia_runner.request('POST','/analysis',body.model_dump())
+
+@app.post('/_assist/julia/sessions')
+async def julia_start(body:PythonStart,request:Request):
+    protect_mutation(request)
+    return await julia_runner.request('POST','/sessions',body.model_dump())
+
+@app.get('/_assist/julia/sessions/{key}')
+async def julia_state(key:str):
+    return await julia_runner.request('GET','/sessions/'+julia_runner.session_key(key))
+
+@app.post('/_assist/julia/sessions/{key}/command')
+async def julia_command(key:str,body:PythonCommand,request:Request):
+    protect_mutation(request)
+    return await julia_runner.request('POST','/sessions/'+julia_runner.session_key(key)+'/command',body.model_dump(exclude_none=True))
+
+@app.get('/_assist/julia/sessions/{key}/figures/{number}')
+async def julia_figure(key:str,number:str):
+    if number not in ('1','2','3','4'):raise HTTPException(404,'图像不存在。')
+    raw=await julia_runner.request('GET','/sessions/'+julia_runner.session_key(key)+'/figures/'+number,raw=True)
+    return Response(raw,media_type='image/png')
+
+@app.post('/_assist/rust/analysis')
+async def rust_analysis(body:PythonAnalysis,request:Request):
+    protect_mutation(request)
+    return await rust_runner.request('POST','/analysis',body.model_dump())
+
+@app.post('/_assist/rust/sessions')
+async def rust_start(body:PythonStart,request:Request):
+    protect_mutation(request)
+    return await rust_runner.request('POST','/sessions',body.model_dump())
+
+@app.get('/_assist/rust/sessions/{key}')
+async def rust_state(key:str):
+    return await rust_runner.request('GET','/sessions/'+rust_runner.session_key(key))
+
+@app.post('/_assist/rust/sessions/{key}/command')
+async def rust_command(key:str,body:PythonCommand,request:Request):
+    protect_mutation(request)
+    return await rust_runner.request('POST','/sessions/'+rust_runner.session_key(key)+'/command',body.model_dump(exclude_none=True))
+
+@app.get('/_assist/rust/sessions/{key}/figures/{number}')
+async def rust_figure(key:str,number:str):
+    if number not in ('1','2','3','4'):raise HTTPException(404,'图像不存在。')
+    raw=await rust_runner.request('GET','/sessions/'+rust_runner.session_key(key)+'/figures/'+number,raw=True)
+    return Response(raw,media_type='image/png')
+
 @app.get('/_assist/conversations')
 async def conversations(request:Request,book:str,chapter:str):
     owner=READER_OWNER;book_record(book)
@@ -211,6 +333,7 @@ class Ask(BaseModel):
     section:str=Field(default='',max_length=400)
     conversation:str|None=Field(default=None,max_length=64)
     images:list[str]=Field(default_factory=list,max_length=4)
+    voice:bool=False
 
 class Job:
     def __init__(self,owner,conversation):
@@ -252,7 +375,7 @@ async def ask(body:Ask,request:Request):
         key=uuid.uuid4().hex;file=DATA/'uploads'/(key+'.png');file.write_bytes(data);file.chmod(0o600)
         store.add_image(key,owner,row['id'],file);files.append(file);ids.append(key)
     store.message(row['id'],'user',question,ids)
-    job=Job(owner,row['id']);jobs[job.id]=job;running[row['id']]=job.id
+    job=Job(owner,row['id']);job.voice=body.voice;jobs[job.id]=job;running[row['id']]=job.id
     for key,j in list(jobs.items()):
         if j.done and time.time()-j.created>3600:jobs.pop(key,None)
     job.task=asyncio.create_task(run_job(job,row,question,body.selection,context,files))
@@ -265,21 +388,52 @@ async def run_job(job,row,question,selection,context,files):
         store.update_message(message,text,status)
         if getattr(job,'discussion_post',None):discussions.finish(job.discussion_post,text,status)
         if getattr(job,'lecture_id',None):lectures.finish(job.lecture_id,text,status)
+        if getattr(job,'grade_id',None):notebooks.finish_grade(job.grade_id,text,status)
     try:
-        async with asyncio.timeout(600):
+        limit=generation_timeout('discussion' if getattr(job,'discussion_post',None) else 'ai')
+        # Allow the provider deadline and its interrupt cleanup to finish first.
+        async with asyncio.timeout(limit+10):
             await job.emit('status',{'text':'正在备课：组织讲解、例子和理解检查…' if getattr(job,'lecture_id',None) else '正在结合本页内容思考…'})
             discussion=bool(getattr(job,'discussion_post',None));params=thread_options(discussion)
+            grading=bool(getattr(job,'grade_id',None))
+            use_wolfram=bool(os.getenv('WOLFRAM_RUNNER_URL'))
+            active_tools=(TOOLS if discussion else [])+(WOLFRAM_TOOLS if use_wolfram else [])
+            if grading:active_tools+=GRADE_TOOLS+[tool for tool in TOOLS if tool['name'] in ('get_book_outline','read_section','search_book')]
+            tools_version=TOOLS_VERSION if discussion and not use_wolfram else hashlib.sha256(json.dumps(active_tools,sort_keys=True).encode()).hexdigest()
+            if use_wolfram:
+                params['developerInstructions']=params['developerInstructions'].replace('不调用任何工具。','只调用本次提供的工具。').replace('不操作文件、终端、浏览器或外部工具。','不操作文件、终端或浏览器。')+'\n'+WOLFRAM_INSTRUCTIONS
             if getattr(job,'lecture_id',None):params['developerInstructions']+='\n'+TEACHING_INSTRUCTIONS
-            if row['thread'] and (not discussion or artifacts.tool_thread(row['id'],row['thread'])):
+            if grading:params['developerInstructions']=params['developerInstructions'].replace('不调用任何工具。','只调用本次提供的工具。')+'\n'+GRADE_INSTRUCTIONS
+            if getattr(job,'voice',False):params['developerInstructions']+='\n本次是语音对话。用适合朗读的自然中文简明回答，通常 2 至 5 句；必要时再展开。结合读者选中内容和当前小节，先解释直觉。不要输出大段代码或堆叠公式；如确实需要，将细节留在页面。不要把呼唤词当作题目。'
+            params['developerInstructions']+=reader_profile.instructions()
+            params['assistantFeature']='grade' if grading else 'lecture' if getattr(job,'lecture_id',None) else 'discussion' if discussion else 'voice' if getattr(job,'voice',False) else 'ai'
+            if active_tools:params['dynamicTools']=active_tools
+            prior=store.history(row['id'])[:-2][-12:]
+            history=[];image_budget=4
+            for previous in reversed(prior):
+                old_inputs=[{'type':'text','text':previous['text'][:12000]}]
+                for image_id in previous['images'][-image_budget:] if image_budget else []:
+                    image_path=store.image(image_id,READER_OWNER)
+                    if image_path and Path(image_path).is_file():
+                        old_inputs.append({'type':'localImage','path':image_path});image_budget-=1
+                history.insert(0,{'role':previous['role'],'content':input_parts(old_inputs)})
+            params['assistantHistory']=history
+            reuse=row['thread'] and artifacts.tool_thread(row['id'],row['thread'],tools_version)
+            if reuse:
                 result=await codex.call('thread/resume',dict(params,threadId=row['thread']))
             else:
-                if discussion:params['dynamicTools']=TOOLS
+                if active_tools:params['dynamicTools']=active_tools
                 result=await codex.call('thread/start',params)
             job.thread=result['thread']['id'];store.set_thread(row['id'],job.thread)
-            if discussion:artifacts.remember_thread(row['id'],job.thread)
+            artifacts.remember_thread(row['id'],job.thread,tools_version)
             codex.subscribers[job.thread]=queue
             payload={'book':row['book'],'chapter':row['chapter'],'chapter_title':context['title'],
                      'source_excerpt':context['excerpt'],'selected_text':selection,'source_sha256':context['sha256']}
+            if grading:
+                payload['reader_answer_snapshot']=job.grade_context
+                payload['book_context']=context['book_context']
+            if row['thread'] and not reuse:
+                payload['prior_conversation']=[{'role':m['role'],'text':m['text'][:6000]} for m in store.history(row['id'])[:-2][-8:]]
             if discussion:
                 excerpt=context['excerpt'];at=excerpt.find(' '.join(selection.split())) if selection else -1
                 payload['source_excerpt']=excerpt[max(0,at-1000):at+len(selection)+3000] if at>=0 else excerpt[:4000]
@@ -294,18 +448,63 @@ async def run_job(job,row,question,selection,context,files):
             if job.cancel:await codex.call('turn/interrupt',{'threadId':job.thread,'turnId':job.turn})
             while True:
                 event=await queue.get();method=event.get('method');p=event.get('params',{})
-                if method=='bridge/disconnected':raise CodexError('Codex 后台连接中断，请重新提问。')
+                if method=='bridge/provider':
+                    label=p['name']+(' · '+p['model'] if p.get('model') else '')
+                    await job.emit('status',{'text':('已回退到 ' if p.get('fallback') else '正在使用 ')+label})
+                if method=='bridge/status':await job.emit('status',{'text':p.get('text','正在等待模型生成…')})
+                if method=='bridge/tool-rejected' and discussion:
+                    post=discussions.db.execute('SELECT board FROM discussion_posts WHERE id=?',(job.discussion_post,)).fetchone()
+                    attempt=artifacts.delivery.start(post['board'],job.discussion_post,p.get('tool','unknown'),p.get('arguments',''))
+                    artifacts.delivery.failed(attempt,p.get('detail','工具参数不完整，未执行。'))
+                    await job.emit('tool',{'name':p.get('tool',''),'success':False,'attempt_id':attempt,'detail':p.get('detail','')})
+                    await job.emit('discussion_changed',{'board':post['board']})
+                if method=='bridge/disconnected':raise CodexError('AI 后台连接中断，请重新提问。')
                 if method=='item/tool/call':
                     result={'success':False,'contentItems':[{'type':'inputText','text':'当前任务无权使用此工具。'}]}
-                    if discussion and p.get('turnId')==job.turn and p.get('threadId')==job.thread and not job.cancel:
+                    if p.get('turnId')==job.turn and p.get('threadId')==job.thread and not job.cancel:
                         try:
-                            post=discussions.db.execute('SELECT board FROM discussion_posts WHERE id=?',(job.discussion_post,)).fetchone()
-                            name=p.get('tool','')
-                            await job.emit('status',{'text':'AI 正在'+LABELS.get(name,'使用讨论工具')+'…'})
-                            job.active_tool=asyncio.create_task(discussion_tools.call(post['board'],job.discussion_post,name,p.get('arguments')))
+                            name=p.get('tool','');post=None
+                            if discussion:post=discussions.db.execute('SELECT board FROM discussion_posts WHERE id=?',(job.discussion_post,)).fetchone()
+                            label='用 Wolfram 计算' if name=='wolfram_evaluate' else LABELS.get(name,'使用讨论工具')
+                            await job.emit('status',{'text':'AI 正在'+label+'…'})
+                            if name=='wolfram_evaluate' and use_wolfram:
+                                job.wolfram_calls=getattr(job,'wolfram_calls',0)+1
+                                if job.wolfram_calls>4:raise ValueError('本次回答已达到 4 次 Wolfram 计算上限。')
+                                job.active_tool=asyncio.create_task(wolfram.tool(p.get('arguments'),store=store,owner=READER_OWNER,
+                                    conversation=row['id'],message=message,emit=job.emit,artifacts=artifacts,
+                                    board=post['board'] if post else None,post=getattr(job,'discussion_post',None)))
+                            elif grading and name in ('read_exercise','read_grading_feedback'):
+                                read=notebooks.read_grade_answer if name=='read_exercise' else notebooks.read_grading_feedback
+                                result={'success':True,'contentItems':[{'type':'inputText','text':json.dumps(read(job.grade_id,p.get('arguments',{})),ensure_ascii=False)}]}
+                                async def grade_tool_result():return result
+                                job.active_tool=asyncio.create_task(grade_tool_result())
+                            elif grading and name=='read_exercise_image':
+                                async def grade_image_result():return notebooks.grade_image(job.grade_id,p.get('arguments',{}))
+                                job.active_tool=asyncio.create_task(grade_image_result())
+                            elif grading and name in ('get_book_outline','read_section','search_book'):
+                                args=p.get('arguments',{})
+                                if isinstance(args,str):args=json.loads(args)
+                                body=CONTEXT_MODELS[name].model_validate(args)
+                                async def read_grade_context():
+                                    if name=='get_book_outline':data=await context_library.outline(row['book'],row['chapter'],body.cursor,body.limit)
+                                    elif name=='read_section':data=await context_library.section(row['book'],body.chapter or row['chapter'],body.section,body.cursor,body.limit,body.source_sha256)
+                                    else:data=await context_library.search(row['book'],row['chapter'],body.query,body.chapter,body.cursor,body.pages)
+                                    return context_tool_result(data)
+                                job.active_tool=asyncio.create_task(read_grade_context())
+                            elif discussion:
+                                job.active_tool=asyncio.create_task(discussion_tools.execute(post['board'],job.discussion_post,name,p.get('arguments')))
+                            else:raise ValueError('当前任务无权使用此工具。')
                             result=await job.active_tool
-                            await job.emit('tool',{'name':name,'label':LABELS.get(name,name),'success':True})
-                            if name in WRITE_TOOLS:await job.emit('discussion_changed',{'board':post['board']})
+                            diagnostic={}
+                            if not result.get('success'):
+                                for part in result.get('contentItems',[]):
+                                    if part.get('type')!='inputText':continue
+                                    try:diagnostic=json.loads(part['text'])
+                                    except (ValueError,TypeError):diagnostic={'error':part.get('text','')}
+                                    if not isinstance(diagnostic,dict):diagnostic={}
+                                    break
+                            await job.emit('tool',{'name':name,'label':label,'success':result.get('success',False),'detail':str(diagnostic.get('error',''))[:1000],'attempt_id':diagnostic.get('attempt_id')})
+                            if post and (name in WRITE_TOOLS or name=='wolfram_evaluate'):await job.emit('discussion_changed',{'board':post['board']})
                         except asyncio.CancelledError:
                             if not job.cancel:raise
                             result={'success':False,'contentItems':[{'type':'inputText','text':'读者已停止本次生成。'}]}
@@ -332,6 +531,12 @@ async def run_job(job,row,question,selection,context,files):
                     turn=p.get('turn',{});status=turn.get('status','completed');text=answer()
                     if status=='failed':raise CodexError(turn.get('error',{}).get('message','Codex 讲解失败。'))
                     if not text:text='已停止。' if status=='interrupted' else '本次没有返回讲解，请重新提问。'
+                    if discussion and status=='completed':
+                        delivery=artifacts.delivery.audit(job.discussion_post,getattr(job,'visual_expected',False))
+                        if not delivery['complete']:
+                            status='failed'
+                            text+='\n\n【交付检查未通过】未找到本次已附上且验证通过的作品，或仍有失败提交未修复。以上模型回复不代表作品交付成功；请查看下方提交记录和源码后重试。'
+                        await job.emit('delivery',delivery)
                     save_answer(text,status);await job.finish(status,text);return
     except asyncio.CancelledError:
         save_answer(answer() or '服务重启，本次讲解已中断。','interrupted');raise
@@ -340,11 +545,12 @@ async def run_job(job,row,question,selection,context,files):
             try:await codex.call('turn/interrupt',{'threadId':job.thread,'turnId':job.turn},timeout=5)
             except Exception:pass
         # Restrict diagnostics to known RPC errors; never reflect arbitrary stack traces or paths.
-        detail=str(error)[:700] if isinstance(error,CodexError) else '讲解连接超时或暂时不可用，请稍后重试。'
+        detail=(f'本次任务达到 {limit // 60} 分钟总时限，已有内容已保留。' if isinstance(error,TimeoutError) else str(error)[:700] if isinstance(error,CodexError) else '讲解服务处理失败，请稍后重试。')
         text=answer();text=(text+'\n\n' if text else '')+'讲解未完成：'+detail
         save_answer(text,'failed');await job.finish('failed',text)
     finally:
-        if job.thread:codex.subscribers.pop(job.thread,None)
+        if job.thread:
+            codex.subscribers.pop(job.thread,None);codex.release_thread(job.thread)
         running.pop(job.conversation,None)
 
 @app.get('/_assist/jobs/{key}/events')
@@ -381,6 +587,11 @@ discussions=install_discussions(app,store,READER_OWNER,protect_mutation,book_rec
 artifacts=install_artifacts(app,discussions,store,DATA,READER_OWNER,protect_mutation)
 artifacts.tools_version=TOOLS_VERSION
 context_library=BookContext(BOOKS,fetch_book,DATA)
+reading=Reading(store,READER_OWNER,BOOKS,context_library)
+install_reading(app,reading,protect_mutation,book_record)
+shelf=Library(store,READER_OWNER,BOOKS,reading)
+install_library(app,shelf,protect_mutation)
+install_editor_client(app,BOOKS,reading,book_record)
 discussion_tools=DiscussionTools(discussions,artifacts,context_library,READER_OWNER)
 
 def can_start_lecture():
@@ -400,3 +611,30 @@ def start_lecture_job(lecture,source):
 
 lectures=Lectures(store,context_library,READER_OWNER,jobs,running,start_lecture_job,can_start_lecture)
 install_lectures(app,lectures,protect_mutation,book_record)
+
+async def start_grade_job(grade,notebook,snapshot,question):
+    if sum(not j.done for j in jobs.values())>=2:raise HTTPException(429,'AI 正在处理其他问题，请稍后再批改。')
+    source=await context_library.page(notebook['book'],notebook['chapter'])
+    if sum(not j.done for j in jobs.values())>=2:raise HTTPException(429,'AI 正在处理其他问题，请稍后再批改。')
+    row=store.create(READER_OWNER,notebook['book'],notebook['chapter'],'习题批改：'+snapshot['document']['title'])
+    question=('请复核所关联的批改，结合完整逐格批注和历次对话，回应学生指出的问题并给出更正或维持判定的依据。' if snapshot.get('review_of') else '请批改这份作答，逐格指出正确思路、错误和下一步提示。')+('\n学生的补充问题：'+question if question else '')
+    store.message(row['id'],'user',question)
+    job=Job(READER_OWNER,row['id']);job.grade_id=grade
+    job.grade_context=notebooks.grade_ai_context(grade,snapshot)
+    jobs[job.id]=job;running[row['id']]=job.id;notebooks.bind_grade(grade,job.id)
+    context=grade_book_context(source,snapshot['document']['anchor'])
+    files=[]
+    import re
+    for image_id in dict.fromkeys(re.findall(r'/_assist/images/([0-9a-f]{32})',json.dumps(snapshot['document'],ensure_ascii=False))):
+        image=store.image(image_id,READER_OWNER)
+        if image and len(files)<4:files.append(DATA/'uploads'/(image_id+'.png'))
+    job.task=asyncio.create_task(run_job(job,row,question,'',context,files))
+
+notebooks=Notebooks(store,READER_OWNER,start_grade_job)
+install_notebooks(app,notebooks,protect_mutation,book_record)
+achievements=Achievements(store,READER_OWNER,BOOKS,context_library)
+store.achievements=achievements
+achievements.backfill()
+install_achievements(app,achievements,protect_mutation,book_record,speech)
+companion=Companion(store,READER_OWNER,BOOKS,codex,speech,lambda:sum(not j.done for j in jobs.values())>=2)
+install_companion(app,companion,protect_mutation)

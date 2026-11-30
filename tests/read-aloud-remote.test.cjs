@@ -26,6 +26,22 @@ function fixture({stored={}, pending=false}={}) {
   return {w,$,select,requests,played,audio:w.document.querySelector('audio'),close(){ $('stop').click();w.close(); }};
 }
 async function settle(){for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));}
+test('editor narration reuses sentence prefetch, resumes the current sentence and preserves book bookmark',async()=>{
+ const f=fixture();try{
+  f.select(10,13);f.$('from-selection').click();await settle();f.$('play').click();
+  const key='mathbook-read-aloud:v1:/b/demo/ch.html',saved=f.w.localStorage.getItem(key);
+  f.w.BookAssistantSpeech.readText('选区第一句。选区第二句。选区第三句。选区第四句。');await settle();
+  assert.deepEqual(f.requests.filter(r=>r.url.endsWith('/prepare')).at(-1).body.texts,['选区第一句。','选区第二句。','选区第三句。','选区第四句。']);
+  f.audio.onended();await settle();f.$('play').click();f.$('play').click();await settle();
+  assert.equal(f.requests.filter(r=>r.url.endsWith('/prepare')).at(-1).body.texts[0],'选区第二句。');
+  assert.equal(f.w.localStorage.getItem(key),saved);
+  assert.equal(f.w.document.querySelector('main').textContent.includes('选区'),false);
+  f.w.BookAssistantSpeech.useBook();f.$('play').click();await settle();
+  assert.equal(f.requests.filter(r=>r.url.endsWith('/prepare')).at(-1).body.texts[0],'第二句记住信息。');
+  f.w.BookAssistantSpeech.readText('再读选区。');await settle();f.select(20,23);f.$('from-selection').click();await settle();
+  assert.equal(f.requests.filter(r=>r.url.endsWith('/prepare')).at(-1).body.texts[0],'第三句继续推导。');
+ }finally{f.close();}
+});
 test('default remote voice needs no Web Speech; starts at sentence boundary and prefetches exactly three',async()=>{
   const f=fixture();try{
     assert.equal(f.$('play').disabled,false);assert.equal(f.requests.length,0);

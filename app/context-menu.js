@@ -6,9 +6,26 @@ function init(){
   const main=document.querySelector('main'),$=id=>document.getElementById('ba-read-'+id),menu=$('menu');
   if(!main||!menu||menu.dataset.ready)return;
   menu.dataset.ready='1';
-  const preview=$('menu-preview'),status=$('menu-status'),read=$('here'),copy=$('copy'),search=$('search'),note=$('comment');
+  const preview=$('menu-preview'),status=$('menu-status'),read=$('here'),copy=$('copy'),search=$('search'),note=$('comment'),exercise=$('exercise');
   const EXCLUDE='#ba-panel,#ba-comment-card,#ba-comment-layer,#ba-comment-placement,#ba-read-menu,.ba-launch,nav,header,footer,.sidebar,#mdbook-sidebar,.menu-bar,#mdbook-menu-bar,button,input,textarea,select,[contenteditable],video,audio';
-  let picked=null,readPoint=null,noteAnchor=null,token=0,previousFocus=null;
+  let picked=null,readPoint=null,noteAnchor=null,exerciseAnchor=null,token=0,previousFocus=null;
+  const prefsKey='book-assistant:reading:settings:v1',engines={
+    google:{name:'Google',url:'https://www.google.com/search',param:'q'},
+    bing:{name:'必应',url:'https://www.bing.com/search',param:'q'},
+    baidu:{name:'百度',url:'https://www.baidu.com/s',param:'wd'},
+    duckduckgo:{name:'DuckDuckGo',url:'https://duckduckgo.com/',param:'q'},
+  };
+  let engine=engines.google;
+  function updateSearch(){
+    const label=search.querySelector('span');if(label)label.textContent=engine.name+' ↗';
+    search.title=picked?'在 '+engine.name+' 搜索选中文字（新标签页）':'请先选中文字';
+    if(picked)search.href=engine.url+'?'+new URLSearchParams({[engine.param]:picked.text});else search.removeAttribute('href');
+  }
+  function applySearch(data){engine=Object.hasOwn(engines,data?.search_engine)?engines[data.search_engine]:engines.google;updateSearch();}
+  function loadSearch(){try{applySearch(JSON.parse(localStorage.getItem(prefsKey)||'null'));}catch{applySearch(null);}}
+  loadSearch();
+  document.addEventListener('book-assistant:reading-settings',e=>applySearch(e.detail));
+  window.addEventListener('storage',e=>{if(e.key===prefsKey||e.key===null)loadSearch();});
   const enabled=el=>!el.disabled&&el.getAttribute('aria-disabled')!=='true';
   function hide(focus=false){menu.hidden=true;token++;if(focus)previousFocus?.focus?.({preventScroll:true});}
   closeMenu=hide;
@@ -42,11 +59,13 @@ function init(){
   }
   read.onclick=()=>{if(read.disabled||!readPoint)return;const point=readPoint;hide();providers.get('read')?.run(point);};
   note.onclick=()=>{if(note.disabled||!noteAnchor)return;const anchor=noteAnchor;hide();providers.get('comment')?.run(anchor);};
+  if(exercise)exercise.onclick=()=>{if(exercise.disabled||!exerciseAnchor)return;const anchor=exerciseAnchor;hide();providers.get('notebook')?.run(anchor);};
   copy.onclick=async()=>{
     if(copy.disabled||!picked?.text)return;
     const text=picked.text,id=token;copy.disabled=true;
     const copied=await copyText(text);if(id!==token||menu.hidden)return;
     copy.disabled=false;status.textContent=copied?'已复制':'复制未成功，请按 Ctrl / ⌘ + C。';
+    if(copied)hide();
   };
   const guardSearch=e=>{if(!enabled(search)){e.preventDefault();e.stopPropagation();}};
   search.addEventListener('click',guardSearch);search.addEventListener('auxclick',guardSearch);
@@ -71,13 +90,15 @@ function init(){
     const context={target:e.target,x,y,range:selected?.range||null};
     readPoint=providers.get('read')?.pick(context)||null;
     noteAnchor=providers.get('comment')?.pick(context)||null;
+    exerciseAnchor=providers.get('notebook')?.pick({...context,text:selected?.text||''})||null;
+    if(exercise)exercise.disabled=!exerciseAnchor;
     e.preventDefault();e.stopPropagation();token++;
     previousFocus=menu.contains(document.activeElement)?previousFocus:document.activeElement;
     picked=selected;
     read.disabled=!readPoint;copy.disabled=!selected;note.disabled=!noteAnchor;
     search.setAttribute('aria-disabled',String(!selected));search.tabIndex=selected?0:-1;
-    if(selected)search.href='https://www.bing.com/search?'+new URLSearchParams({q:selected.text});else search.removeAttribute('href');
-    copy.title=search.title=selected?'':'请先选中文字';
+    updateSearch();
+    copy.title=selected?'':'请先选中文字';
     read.title=readPoint?'':'请在可朗读的正文上右键，或先选中文字';
     status.textContent='';
     const text=selected?.text||readPoint?.preview;

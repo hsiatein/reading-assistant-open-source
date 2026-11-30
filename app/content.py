@@ -6,6 +6,7 @@ from bs4 import BeautifulSoup
 from PIL import Image,UnidentifiedImageError
 from .lessons import lesson_fragment
 from .external_books import external,adapt_source,rewrite_external_urls,add_search
+from .source_length import annotate_source
 
 def safe_path(path):
     value=path
@@ -44,10 +45,11 @@ def chapter_context(source,selection,section='',book=None):
     else:context=normalized[:14000]
     return {'title':title,'excerpt':context[:20000],'selection_found':at>=0,'sha256':hashlib.sha256(source.encode()).hexdigest()}
 
-def compose_page(source,book,path,css,script,panel='',math_source='',speech_configured=True):
+def compose_page(source,book,path,css,script,panel='',math_source=''):
     if not external(book) and PurePosixPath(path).name in ('print.html','toc.html','404.html'):return source
     soup=BeautifulSoup(adapt_source(source,book),'html.parser')
     if not soup.body or not soup.find('main'):return str(soup) if external(book) else source
+    source_extent=annotate_source(soup)
     # The assistant owns narration: do not execute a second, per-book player.
     for tag in soup.select('script[src],link[href]'):
         asset=urlsplit(tag.get('src') or tag.get('href','')).path
@@ -74,16 +76,15 @@ def compose_page(source,book,path,css,script,panel='',math_source='',speech_conf
         if heading:heading.insert_after(fragment)
         else:soup.find('main').insert(0,fragment)
     css_tag=soup.new_tag('style',id='book-assistant-style');css_tag.string=css;soup.head.append(css_tag)
+    soup.head.append(soup.new_tag('link',rel='stylesheet',href='/_assist/assets/ui-fonts.css'))
     config=soup.new_tag('script',type='application/json',id='book-assistant-context')
-    config.string=json.dumps({'book':book['id'],'bookTitle':book['title'],'chapter':path,'speechConfigured':speech_configured},ensure_ascii=False).replace('<','\\u003c')
+    config.string=json.dumps({'book':book['id'],'bookTitle':book['title'],'chapter':path,'sourceExtentRevision':source_extent['revision']},ensure_ascii=False).replace('<','\\u003c')
     soup.body.append(config)
     fragment=BeautifulSoup(panel,'html.parser')
     for node in list(fragment.contents):soup.body.append(node)
     js=soup.new_tag('script',id='book-assistant-script');js.string=script;soup.body.append(js)
     return str(soup)
 
-def library_page(books):
-    cards=''.join(f'<a class="book" href="/b/{html.escape(b["id"])}/"><span>{i:02}</span><h2>{html.escape(b["title"])}</h2><p>打开阅读 · AI 讲解 · 朗读 · Python</p></a>' for i,b in enumerate(books,1))
-    return '''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>阅读助手 · 我的书库</title><style>
-    *{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#203536;font:16px/1.65 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:70px 30px}.kicker{font-size:13px;letter-spacing:3px;color:#526f6b}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-2px;margin:12px 0}.intro{max-width:650px;color:#617271;margin:0 0 36px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}.book{color:inherit;text-decoration:none;display:block;background:#fff;border:1px solid #dfe4df;border-radius:14px;padding:25px;transition:transform .15s}.book:hover{transform:translateY(-3px);border-color:#23877d}.book span{color:#5c827a;font-size:12px;font-weight:700}.book h2{font-size:19px;line-height:1.5;margin:10px 0}.book p{color:#6e817e;font-size:13px;margin:20px 0 0}footer{font-size:13px;color:#6e817e;margin-top:35px}
-    </style></head><body><main><div class="kicker">BOOK ASSISTANT</div><h1>读到不懂的地方，停下来问。</h1><p class="intro">打开一本书，选中疑惑的段落，或把公式截图交给阅读助手。结合上下文讲解，也可以接着追问。</p><div class="grid">'''+cards+'''</div><footer>正文由书籍服务提供 · 辅助功能在服务端合成 · AI 讲解由 Codex 提供</footer></main></body></html>'''
+def library_page(books,history=(),prefs=None):
+    from .reading_library import render_library
+    return render_library(books,history,prefs)

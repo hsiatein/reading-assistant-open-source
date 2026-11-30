@@ -1,0 +1,11 @@
+/* Scoped to assistant surfaces; book prose, mathematics and code retain their own fonts. */
+:root{--ba-font-display:"BA Beaufort","Noto Serif SC Variable","Noto Serif CJK SC","Songti SC",SimSun,serif;--ba-font-ui:"BA Spiegel","Noto Serif SC Variable","Noto Serif CJK SC","Songti SC",SimSun,serif}
+:is(.ba-panel,.ba-launch,.ba-read-menu,.ba-companion-toast,.ba-award-toast,.ba-welcome,.ba-user-level,.ba-section-completion,.ba-achievement-page,.ba-library-page,.ba-settings-page){font-family:var(--ba-font-ui)}
+:is(.ba-panel h2,.ba-panel h3,.ba-panel h4,.ba-panel .ba-eyebrow,.ba-launch,.ba-welcome h2,.ba-welcome .ba-welcome-level,.ba-welcome .ba-welcome-level small,.ba-user-level,.ba-award-title,.ba-companion-toast-head strong){font-family:var(--ba-font-display)}
+:is(.ba-welcome button,.ba-welcome a,.ba-award-toast button,.ba-companion-toast button,.ba-read-menu button,.ba-read-menu a){font-family:var(--ba-font-ui)}
+.ba-achievement-page :is(h1,h2,h3,.brand,.eyebrow,.seal-caption,.stats strong,.progress-heading strong,#show-title){font-family:var(--ba-font-display)}
+.ba-achievement-page .stats strong em{font-family:var(--ba-font-ui)}
+.ba-library-page :is(h1,h2,.kicker,.number){font-family:var(--ba-font-display)}
+.medal-svg text{font-family:var(--ba-font-display)}
+
+.ba-settings-page :is(h1,h2,h3,h4,summary,.settings-brand){font-family:var(--ba-font-display)}
